@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kusina Kakanin | Customer Directory</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#">
+        <span class="brand-mark"><i data-lucide="soup"></i></span>
+        <span><strong>Kusina<br>Kakanin</strong><small>ARTISANAL ADMIN</small></span>
+      </a>
+
+      <div class="nav-group">
+        <p class="nav-label">OPERATIONS CORE</p>
+        <a class="nav-link" href="#"><i data-lucide="layout-dashboard"></i><span>Overview</span><b class="count">4</b></a>
+        <a class="nav-link" href="#"><i data-lucide="clipboard-list"></i><span>Orders</span><b class="count orange">18</b></a>
+        <a class="nav-link" href="#"><i data-lucide="package"></i><span>Kakanin Products</span></a>
+        <a class="nav-link active" href="#"><i data-lucide="users"></i><span>Customers</span></a>
+      </div>
+
+      <div class="nav-group management">
+        <p class="nav-label">MANAGEMENT</p>
+        <a class="nav-link" href="#"><i data-lucide="chart-no-axes-combined"></i><span>Analytics &amp; Reports</span></a>
+        <a class="nav-link" href="#"><i data-lucide="settings"></i><span>Store Settings</span></a>
+      </div>
+
+      <div class="capacity-card">
+        <div class="capacity-title"><i data-lucide="chef-hat"></i> Kitchen Capacity</div>
+        <strong>82%</strong>
+        <div class="progress"><span></span></div>
+        <small>Current kitchen utilization</small>
+      </div>
+      <div class="sidebar-decoration"></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <label class="global-search">
+          <i data-lucide="search"></i>
+          <input type="search" placeholder="Search orders, kakanin product, or customer...">
+        </label>
+        <div class="top-actions">
+          <button class="icon-button notification" aria-label="Notifications"><i data-lucide="bell"></i><span></span></button>
+          <div class="admin-user">
+            <div class="avatar photo">MS</div>
+            <div><strong>Maria Santos</strong><small>Head Admin</small></div>
+            <i data-lucide="chevron-down"></i>
+          </div>
+        </div>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <div class="eyebrow"><span></span> CUSTOMER MANAGEMENT</div>
+          <h1>Customer Directory</h1>
+          <p>Manage customer profiles, order history, and preferences.</p>
+        </div>
+        <div class="heading-actions">
+          <button class="button button-light"><i data-lucide="download"></i> Export Customer List</button>
+          <button class="button button-primary"><i data-lucide="user-plus"></i> Add New Customer</button>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card">
+          <div><p>TOTAL CUSTOMERS</p><strong>1,480</strong><small class="positive"><i data-lucide="trending-up"></i> +12.4% this month</small></div>
+          <span class="stat-icon"><i data-lucide="users"></i></span>
+        </article>
+        <article class="stat-card">
+          <div><p>RETURNING CUSTOMERS</p><strong>214</strong><small>Repeat rate <b class="rate">14.4%</b></small></div>
+          <span class="stat-icon"><i data-lucide="refresh-cw"></i></span>
+        </article>
+        <article class="stat-card">
+          <div><p>AVERAGE ORDER VALUE</p><strong>₱1,920</strong><small class="muted">₱240 average add-ons</small></div>
+          <span class="stat-icon"><i data-lucide="wallet"></i></span>
+        </article>
+        <article class="stat-card">
+          <div><p>ACTIVE INQUIRIES</p><strong>18</strong><small class="positive"><span class="dot"></span> 6 awaiting response</small></div>
+          <span class="stat-icon"><i data-lucide="messages-square"></i></span>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <div class="directory-column">
+          <section class="directory-card">
+            <div class="toolbar">
+              <label class="table-search"><i data-lucide="search"></i><input id="customerSearch" type="search" placeholder="Search name, phone, or email..."></label>
+              <select id="sortSelect" aria-label="Sort customers">
+                <option value="spend">Sort: Highest Lifetime Spend</option>
+                <option value="name">Sort: Name A–Z</option>
+                <option value="orders">Sort: Most Orders</option>
+              </select>
+            </div>
+            <div class="filter-row">
+              <button class="filter-chip selected" data-filter="all">All (1,480)</button>
+              <button class="filter-chip" data-filter="frequent"><i data-lucide="refresh-cw"></i> Frequent</button>
+              <button class="filter-chip" data-filter="corporate"><i data-lucide="briefcase-business"></i> Corporate</button>
+              <button class="filter-chip" data-filter="recent"><i data-lucide="clock-3"></i> Recent Orders</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Customer Details</th><th>Order History</th><th>Favorite Product</th><th>Customer Type</th><th>Quick Actions</th></tr></thead>
+                <tbody id="customerRows">
+                  <tr data-name="Corazon Tan" data-type="frequent" data-orders="14" data-spend="32450">
+                    <td><div class="customer-cell"><span class="initials gold">CT</span><div><strong>Corazon Tan <em>Frequent</em></strong><small>+63 917 555 3821 · Quezon City</small></div></div></td>
+                    <td><strong>14 Orders</strong><small class="amount">₱32,450</small></td>
+                    <td><strong>Special Sapin-Sapin</strong><small>16&quot; Bilao</small></td>
+                    <td><span class="type-pill frequent">Frequent</span></td>
+                    <td><div class="row-actions"><button aria-label="View customer"><i data-lucide="file-text"></i></button><button aria-label="Message customer"><i data-lucide="message-circle"></i></button></div></td>
+                  </tr>
+                  <tr data-name="Dr. Jaime Roxas" data-type="frequent" data-orders="8" data-spend="16800">
+                    <td><div class="customer-cell"><span class="initials gray">JR</span><div><strong>Dr. Jaime Roxas</strong><small>+63 918 234 9912 · Makati City</small></div></div></td>
+                    <td><strong>8 Orders</strong><small class="amount">₱16,800</small></td>
+                    <td><strong>Bibingka Galapong</strong><small>Box of 6</small></td>
+                    <td><span class="type-pill frequent">Frequent</span></td>
+                    <td><div class="row-actions"><button aria-label="View customer"><i data-lucide="file-text"></i></button><button aria-label="Message customer"><i data-lucide="message-circle"></i></button></div></td>
+                  </tr>
+                  <tr data-name="Katrina Velasco" data-type="new" data-orders="1" data-spend="1830">
+                    <td><div class="customer-cell"><span class="initials coral">KV</span><div><strong>Katrina Velasco <em class="new-tag">New</em></strong><small>+63 920 882 1445 · Pasig City</small></div></div></td>
+                    <td><strong>1 Order</strong><small class="amount">₱1,830</small></td>
+                    <td><strong>Biko + Kutsinta</strong><small>12&quot; Bilao</small></td>
+                    <td><span class="type-pill new">New</span></td>
+                    <td><div class="row-actions"><button aria-label="View customer"><i data-lucide="file-text"></i></button><button aria-label="Message customer"><i data-lucide="message-circle"></i></button></div></td>
+                  </tr>
+                  <tr data-name="St. Jude Medical" data-type="corporate" data-orders="6" data-spend="48500">
+                    <td><div class="customer-cell"><span class="initials lavender"><i data-lucide="building-2"></i></span><div><strong>St. Jude Medical</strong><small>+63 905 112 7789 · Manila</small></div></div></td>
+                    <td><strong>6 Orders</strong><small class="amount">₱48,500</small></td>
+                    <td><strong>Assorted Fiesta</strong><small>22&quot; Bilao (x4)</small></td>
+                    <td><span class="type-pill corporate">Corporate</span></td>
+                    <td><div class="row-actions"><button aria-label="View customer"><i data-lucide="file-text"></i></button><button aria-label="Message customer"><i data-lucide="message-circle"></i></button></div></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div id="emptyState" class="empty-state" hidden>No customers match your search.</div>
+            </div>
+            <div class="table-footer"><span>Showing <b id="visibleCount">1–4</b> of 1,480 registered customers</span><div class="pagination"><button aria-label="Previous page"><i data-lucide="chevron-left"></i></button><button class="page-current">1</button><button>2</button><button>3</button><span>...</span><button>148</button><button aria-label="Next page"><i data-lucide="chevron-right"></i></button></div></div>
+          </section>
+
+          <section class="preferences-card">
+            <div class="preferences-heading"><span class="flower-icon"><i data-lucide="flower-2"></i></span><div><small>Customer Insights</small><h3>Popular Kakanin Preferences</h3></div></div>
+            <div class="preference-row"><span>Extra Latik Bits</span><div class="mini-progress"><span style="width:68%"></span></div><b>68%</b></div>
+            <div class="preference-row"><span>Toasted Coconut (Niyog)</span><div class="mini-progress"><span style="width:52%"></span></div><b>52%</b></div>
+            <div class="preference-row"><span>Low Sugar Option</span><div class="mini-progress"><span style="width:23%"></span></div><b>23%</b></div>
+          </section>
+        </div>
+
+        <aside class="profile-card">
+          <div class="profile-top"><div class="profile-avatar">CT</div><div class="profile-name"><h2>Corazon Tan</h2><span>Gold Suki ★ (Tier 1)</span></div><button class="edit-button" aria-label="Edit customer"><i data-lucide="pencil"></i></button></div>
+          <div class="contact-list">
+            <p><i data-lucide="phone"></i> +63 917 555 3821</p>
+            <p><i data-lucide="mail"></i> corazon.tan@email.ph</p>
+            <p><i data-lucide="map-pin"></i> New Manila, Quezon City</p>
+          </div>
+          <div class="note-box"><div><i data-lucide="notebook-pen"></i><strong>Customer Preferences</strong></div><p>Prefers less sugar and extra latik topping. Usually orders for family gatherings.</p></div>
+          <div class="profile-metrics"><div><small>Total Orders</small><strong>14 Orders</strong></div><div><small>Lifetime Spend</small><strong>₱32,450</strong></div></div>
+          <div class="recent-orders-heading"><h3>Recent Orders</h3><button>View all <i data-lucide="arrow-right"></i></button></div>
+          <div class="recent-order"><div><strong>PO-2024-0891</strong><small>Sapin-Sapin (16&quot;)</small></div><span>Oct 26</span></div>
+          <div class="recent-order"><div><strong>PO-2024-0750</strong><small>Bibingka Galapong</small></div><span class="date-muted">Sept 14</span></div>
+          <div class="profile-actions"><button class="button button-light"><i data-lucide="message-circle"></i> Message</button><button class="button button-primary"><i data-lucide="plus"></i> New Order</button></div>
+        </aside>
+      </section>
+      <footer>© 2026 Kusina Kakanin · Customer Management</footer>
+    </main>
+  </div>
+  <script>
+    lucide.createIcons();
+
+    const searchInput = document.getElementById('customerSearch');
+    const rows = [...document.querySelectorAll('#customerRows tr')];
+    const filterButtons = [...document.querySelectorAll('.filter-chip')];
+    const emptyState = document.getElementById('emptyState');
+    let activeFilter = 'all';
+
+    function updateRows() {
+      const query = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+      rows.forEach(row => {
+        const matchesText = row.innerText.toLowerCase().includes(query);
+        const type = row.dataset.type;
+        const matchesFilter =
+          activeFilter === 'all' ||
+          (activeFilter === 'frequent' && type === 'frequent') ||
+          (activeFilter === 'corporate' && type === 'corporate') ||
+          (activeFilter === 'recent' && Number(row.dataset.orders) <= 1);
+        const show = matchesText && matchesFilter;
+        row.hidden = !show;
+        if (show) visible++;
+      });
+      emptyState.hidden = visible !== 0;
+      document.getElementById('visibleCount').textContent = visible ? `1–${visible}` : '0';
+    }
+
+    searchInput.addEventListener('input', updateRows);
+    filterButtons.forEach(button => button.addEventListener('click', () => {
+      filterButtons.forEach(item => item.classList.remove('selected'));
+      button.classList.add('selected');
+      activeFilter = button.dataset.filter;
+      updateRows();
+    }));
+
+    document.getElementById('sortSelect').addEventListener('change', event => {
+      const key = event.target.value;
+      const sorted = [...rows].sort((a, b) => {
+        if (key === 'name') return a.dataset.name.localeCompare(b.dataset.name);
+        return Number(b.dataset[key]) - Number(a.dataset[key]);
+      });
+      const tbody = document.getElementById('customerRows');
+      sorted.forEach(row => tbody.appendChild(row));
+      updateRows();
+    });
+  </script>
+</body>
+</html>

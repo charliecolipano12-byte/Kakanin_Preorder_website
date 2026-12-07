@@ -1,0 +1,5 @@
+{
+    "workbench.browser.enableRemoteProxy": true,
+    "workbench.browser.experimentalUserTools.enabled": true,
+    "python.terminal.useEnvFile": true
+}

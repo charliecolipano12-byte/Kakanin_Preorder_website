@@ -1,0 +1,15 @@
+{
+  "cookies": [
+    {
+      "name": "kakanin_session",
+      "value": "m1v106hmqnlr6muhi5d5m6gk22",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1795330712.024,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}
