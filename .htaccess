@@ -1,0 +1,24 @@
+# Kakanin API root (Apache 2.4 / XAMPP htdocs layout).
+# The whole folder is served by Apache; only public/ is meant to be public.
+# Builds on the dotfile block already in place -- do not remove.
+
+Options -Indexes
+
+# Block dotfiles everywhere (.env, .git/, .github/, .htaccess itself, ...)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Block sensitive extensions anywhere under the root.
+# public/.htaccess re-grants static assets (including .json) inside public/.
+<FilesMatch "\.(env|sql|log|md|lock|ini|sh|bat)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.json$">
+    Require all denied
+</FilesMatch>
+
+RewriteEngine On
+# Serve only public/; everything else is forbidden.
+RewriteRule ^(?!public/) - [F,L]

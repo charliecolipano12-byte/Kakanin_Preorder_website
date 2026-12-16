@@ -53,11 +53,15 @@ export function renderAboutContact(subview = 'about') {
               </li>
               <li class="flex items-start gap-2.5">
                 <span class="text-[#754426] shrink-0 mt-0.5">${getIconSvg('check', 'w-4 h-4')}</span>
-                <span><strong>No fixed time slots:</strong> Flexible pickup hours arranged directly with each customer.</span>
+                <span><strong>Flexible pickup hours:</strong> Arranged directly with each customer.</span>
               </li>
               <li class="flex items-start gap-2.5">
                 <span class="text-[#754426] shrink-0 mt-0.5">${getIconSvg('check', 'w-4 h-4')}</span>
-                <span><strong>Payment on pickup only:</strong> Cash, GCash, or Maribank transfer upon receipt.</span>
+                <span><strong>Delivery available:</strong> Calinan District barangays (see checkout for list).</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <span class="text-[#754426] shrink-0 mt-0.5">${getIconSvg('check', 'w-4 h-4')}</span>
+                <span><strong>Pay on pickup / on delivery:</strong> Cash, GCash, or Maribank transfer upon receipt.</span>
               </li>
             </ul>
           </div>
@@ -74,7 +78,7 @@ export function renderAboutContact(subview = 'about') {
             Pickup & Contact Information
           </h2>
           <p class="text-xs sm:text-sm text-[#74685e] mt-1">
-            We are a pickup-only kitchen. Please review our location details below.
+            We offer both pickup and delivery. Pickup is at our home kitchen in P-2 Cawayan, Calinan, Davao City. Delivery is available for Calinan District barangays (see checkout for the list). Please review our location details below.
           </p>
         </div>
 
@@ -114,10 +118,10 @@ export function renderAboutContact(subview = 'about') {
             </div>
             <h3 class="font-serif text-base font-bold text-[#332b25]">Payment Methods</h3>
             <p class="text-xs text-[#74685e] leading-relaxed">
-              <strong>Payment on pickup only:</strong>
+              <strong>Pay on pickup / on delivery:</strong>
             </p>
             <ul class="text-xs text-[#74685e] space-y-1 list-disc list-inside">
-              <li>Cash on pickup</li>
+              <li>Cash on pickup / on delivery</li>
               ${gcash ? `<li>GCash (${esc(gcash)})</li>` : ''}
               ${maribank ? `<li>Maribank transfer</li>` : ''}
             </ul>

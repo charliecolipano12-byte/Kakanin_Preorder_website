@@ -1,4 +1,4 @@
-import { auth as apiAuth, admin as apiAdmin } from '../../src/lib/api.js';
+import { auth as apiAuth, admin as apiAdmin, api, ApiError, catalog, orders, setUnauthorizedHandler } from '../../src/lib/api.js';
 import { StorageService } from '../../src/lib/storage.js';
 import Data from './data.js';
 
@@ -50,6 +50,7 @@ const NAV_LINKS = [
   { id: 'orders', label: 'Orders', icon: 'clipboard-list', badge: 'active', url: 'orders.html' },
   { id: 'products', label: 'Kakanin Products', icon: 'package', badge: null, url: 'products.html' },
   { id: 'customers', label: 'Customers', icon: 'users', badge: null, url: 'customers.html' },
+  { id: 'audit-log', label: 'Activity Log', icon: 'activity', badge: null, url: 'audit-log.html' },
   { id: 'settings', label: 'Store Settings', icon: 'settings', group: 'management', badge: null, url: 'settings.html' },
 ];
 
@@ -78,10 +79,10 @@ export async function logout(triggerEl) {
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'logoutModalTitle');
   overlay.innerHTML = `
-    <div class="modal-dialog" id="logoutModal">
-      <h2 id="logoutModalTitle">Sign out of ${name}?</h2>
-      <p>Any unsaved changes will be lost. You will be redirected to the login page.</p>
-      <div class="modal-actions">
+    <div class="logout-dialog__card" id="logoutModal" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
+      <h2 id="logoutModalTitle" class="logout-dialog__title">Sign out of ${name}?</h2>
+      <p class="logout-dialog__message">Any unsaved changes will be lost. You will be redirected to the login page.</p>
+      <div class="logout-dialog__actions">
         <button type="button" class="btn-cancel" id="logoutCancelBtn">Cancel</button>
         <button type="button" class="btn-confirm" id="logoutConfirmBtn">Sign out</button>
       </div>

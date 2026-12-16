@@ -41,6 +41,8 @@ export function orderItemHtml(item) {
 
 export function orderStepsHtml(order) {
   const cancelled = order.status === 'cancelled';
+  const isDelivery = (order.fulfillment || 'pickup') === 'delivery';
+  const readyLabel = isDelivery ? 'Out for delivery' : 'Ready for pickup';
   const lastIdx = TRACK_STEPS.length - 1;
   const idx = cancelled ? -1 : Math.max(0, TRACK_STEPS.findIndex((s) => s.status === order.status));
   // The track line runs from 12.5% to 87.5% (75% of the width) across 4 steps.
@@ -50,11 +52,12 @@ export function orderStepsHtml(order) {
       const done = !cancelled && (i < idx || (i === idx && idx === lastIdx));
       const cls = cancelled ? '' : done ? 'done' : i === idx ? 'now' : '';
       const current = !cancelled && i === idx;
+      const label = s.status === 'ready' ? readyLabel : s.label;
       return `
         <li>
           <div class="trk-step" ${current ? 'aria-current="step"' : ''}>
             <span class="trk-dot ${cls}">${done ? CHECK : i + 1}</span>
-            <span class="trk-label">${s.label}</span>
+            <span class="trk-label">${label}</span>
           </div>
         </li>
       `;
@@ -114,16 +117,50 @@ function bodyHtml(order, mode) {
   const time = order.pickup_time
     ? escapeHtml(formatPickupTime(order.pickup_time))
     : mode === 'detail' ? "No set time; we'll confirm with you" : 'No set time';
+  
+  const fulfillment = order.fulfillment || 'pickup';
+  const fulfillmentLabel = fulfillment === 'delivery' ? 'Delivery' : 'Pickup';
+  const fulfillmentIcon = fulfillment === 'delivery' ? 'truck' : 'mapPin';
+  
+  let fulfillmentHtml = '';
+  if (fulfillment === 'delivery') {
+    const barangay = escapeHtml(order.delivery_barangay || '');
+    const address = escapeHtml(order.delivery_address || '');
+    const landmark = escapeHtml(order.delivery_landmark || '');
+    const fee = order.delivery_fee ? peso(order.delivery_fee) : '';
+    fulfillmentHtml = `
+      <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-[#74685e] mb-2">
+        <span><span class="font-semibold text-[#332b25]">Fulfillment:</span> ${fulfillmentLabel}</span>
+        <span><span class="font-semibold text-[#332b25]">Barangay:</span> ${barangay}</span>
+        <span><span class="font-semibold text-[#332b25]">Address:</span> ${address}</span>
+        ${landmark ? `<span><span class="font-semibold text-[#332b25]">Landmark:</span> ${landmark}</span>` : ''}
+        ${fee ? `<span><span class="font-semibold text-[#332b25]">Delivery fee:</span> ${fee}</span>` : ''}
+      </div>
+      <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-[#74685e] mb-2">
+        <span><span class="font-semibold text-[#332b25]">Schedule:</span> ${escapeHtml(formatPickupDate(order.pickup_date))}</span>
+        <span><span class="font-semibold text-[#332b25]">Time:</span> ${time}</span>
+      </div>
+    `;
+  } else {
+    fulfillmentHtml = `
+      <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-[#74685e] mb-2">
+        <span><span class="font-semibold text-[#332b25]">Fulfillment:</span> ${fulfillmentLabel}</span>
+        <span><span class="font-semibold text-[#332b25]">Pickup location:</span> P 2 Cawayan, Calinan, Davao City</span>
+      </div>
+      <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-[#74685e] mb-2">
+        <span><span class="font-semibold text-[#332b25]">Pickup:</span> ${escapeHtml(formatPickupDate(order.pickup_date))}</span>
+        <span><span class="font-semibold text-[#332b25]">Time:</span> ${time}</span>
+      </div>
+    `;
+  }
+  
   const notes = mode === 'detail' && order.notes && String(order.notes).trim()
     ? `<div class="rounded-[10px] bg-[#f4ede3]/60 border border-[#e7ddd1] p-3 text-xs text-[#74685e]"><span class="font-semibold text-[#332b25]">Notes:</span> ${escapeHtml(order.notes)}</div>`
     : '';
   const phone = mode === 'detail' ? getBusinessPhone() : '';
 
   return `
-    <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-[#74685e]">
-      <span><span class="font-semibold text-[#332b25]">Pickup:</span> ${escapeHtml(formatPickupDate(order.pickup_date))}</span>
-      <span><span class="font-semibold text-[#332b25]">Time:</span> ${time}</span>
-    </div>
+    ${fulfillmentHtml}
 
     <ul class="order-card-items">${items}</ul>
 

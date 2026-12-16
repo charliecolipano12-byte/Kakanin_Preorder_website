@@ -10,6 +10,20 @@ function safeSessionRemove(key) {
   try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ }
 }
 
+const SESSION_MARKER_KEY = 'amk-had-session';
+
+function markSessionPresent() {
+  try { sessionStorage.setItem(SESSION_MARKER_KEY, '1'); } catch (e) { /* ignore */ }
+}
+
+function clearSessionMarker() {
+  try { sessionStorage.removeItem(SESSION_MARKER_KEY); } catch (e) { /* ignore */ }
+}
+
+function hasSessionMarker() {
+  try { return sessionStorage.getItem(SESSION_MARKER_KEY) === '1'; } catch (e) { return false; }
+}
+
 function clearCartBadgeDom() {
   if (typeof document === 'undefined') return;
   const nav = document.querySelector('#nav-container nav.site-nav');
@@ -118,9 +132,16 @@ export class AppState {
       this.notify();
     });
 
-    // Global 401 handler: clear user and redirect to appropriate login
-    setUnauthorizedHandler(() => {
+    // Global 401 handler: clear user and redirect to appropriate login.
+    // Only a 401 from a protected API call is a session-ended event. The
+    // public /auth/me check on page load returns 401 for every signed-out
+    // visitor, so it must not redirect (or report "session ended") unless
+    // this tab actually held a session (marked in sessionStorage, which
+    // survives a reload but not a fresh visit).
+    setUnauthorizedHandler((path) => {
       if (this._currentRequestGeneration < this._sessionGeneration) return;
+      const hadSession = this.currentUser != null || this._sessionGeneration > 0 || hasSessionMarker();
+      if (path === '/auth/me' && !hadSession) return;
       this._clearUserForSessionEnded({ clearCart: false });
       // Do not redirect away when already on a login page; changing the hash
       // would clobber the intended auth mode (e.g. #owner → #login).
@@ -128,17 +149,34 @@ export class AppState {
         sessionStorage.setItem('amk-session-ended', '1');
         return;
       }
+      // Keep the token in the hash (e.g. #/verify-email?token=...): the
+      // redirect below would rewrite it to '#verify-email' and the
+      // verification view would lose the token it reads from the hash.
+      if (this.page === 'verify-email') return;
+      // Pages that require authentication: redirect to login on 401.
+      // Cart is deliberately absent: it works for signed-out visitors.
+      const authRequiredPages = ['profile', 'orders', 'track', 'checkout', 'confirmation'];
+      if (authRequiredPages.includes(this.page)) {
+        sessionStorage.setItem('amk-session-ended', '1');
+        this.showToast('Your session ended. Please log in again.');
+        window.location.hash = '#login';
+        return;
+      }
       const targetPage = this.page === 'admin' ? 'landing' : this.page;
       const redirectHash = targetPage === 'landing' ? '#home' : `#${targetPage}`;
       sessionStorage.setItem('amk-session-ended', '1');
       window.location.hash = redirectHash;
+      this.showToast('Your session ended. Please log in again.');
     });
   }
 
   async _initSession() {
     try {
       this.currentUser = await apiAuth.me();
-      if (this.currentUser) this._sessionGeneration++;
+      if (this.currentUser) {
+        this._sessionGeneration++;
+        markSessionPresent();
+      }
     } catch (err) {
       console.warn('Session check failed:', err);
       this.currentUser = null;
@@ -194,7 +232,12 @@ export class AppState {
   async refreshUser() {
     const previousUserId = this.currentUser?.id ?? null;
     this.currentUser = await apiAuth.me();
-    if (this.currentUser) this._sessionGeneration++;
+    if (this.currentUser) {
+      this._sessionGeneration++;
+      markSessionPresent();
+    } else {
+      clearSessionMarker();
+    }
     const nextUserId = this.currentUser?.id ?? null;
     const identityChanged = previousUserId !== nextUserId;
     const hadGuestTray = (() => {
@@ -216,6 +259,7 @@ export class AppState {
   // tray builder and navbar, immediately reflects the signed-out state.
   clearUser() {
     this.currentUser = null;
+    clearSessionMarker();
     StorageService.clearCartData();
     this.cart = StorageService.getCart();
     this._resetOrders();
@@ -227,6 +271,7 @@ export class AppState {
   // Same cart cleanup as an explicit logout, but without an API call.
   _clearUserForSessionEnded({ clearCart = true } = {}) {
     this.currentUser = null;
+    clearSessionMarker();
     if (clearCart) {
       StorageService.clearCartData();
       this.cart = StorageService.getCart();
@@ -407,6 +452,9 @@ export class AppState {
       return route;
     }
 
+    const pathOnly = lowerHash.split('?')[0];
+    if (pathOnly === 'verify-email') { route.page = 'verify-email'; return route; }
+
     const validPages = [
       'landing',
       'menu',
@@ -420,6 +468,7 @@ export class AppState {
       'admin',
       'track',
       'profile',
+      'privacy',
     ];
     if (lowerHash === '' || lowerHash === 'home') return route;
     if (validPages.includes(lowerHash)) route.page = lowerHash;
@@ -454,9 +503,10 @@ export class AppState {
   static MIN_LEAD_DAYS = 1;
 
   static minPickupDate() {
-    const d = new Date();
-    d.setDate(d.getDate() + this.MIN_LEAD_DAYS);
-    return d.toISOString().split('T')[0];
+    const msInDay = 24 * 60 * 60 * 1000;
+    const manilaOffsetMs = 8 * 60 * 60 * 1000;
+    const manilaNow = new Date(Date.now() + manilaOffsetMs);
+    return `${manilaNow.getUTCFullYear()}-${String(manilaNow.getUTCMonth() + 1).padStart(2, '0')}-${String(manilaNow.getUTCDate()).padStart(2, '0')}`;
   }
 
   setPage(page, updateHash = true) {
@@ -574,7 +624,7 @@ export class AppState {
     this.toastTimer = setTimeout(() => {
       this.toast = { message: null };
       this.notify();
-    }, options.duration || 3800);
+    }, options.duration || 4000);
   }
 
   subscribe(listener) {

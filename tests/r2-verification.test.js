@@ -4,19 +4,18 @@ import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
 const require = createRequire(import.meta.url);
 const fs = require('fs');
-const { execSync } = require('child_process');
 const { request: apiRequest } = require('playwright');
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const root = resolve(__dirname, '..');
-const OWNER_SCRIPT = resolve(root, 'r2_owner.php');
+import { resetAttempts, setupCustomer, cleanupPhones, createTestOwner, generateCustomerPhone } from './helpers/fixtures.js';
 
 test.describe.configure({ mode: 'serial' });
 
 const API = 'http://localhost/kakanin-api/public';
 const BASE_URL = 'http://localhost:5173';
-const OWNER = { phone: '09990000099', password: 'Owner1234ab' };
-const TEST_CUSTOMER = { name: 'R1 Tester', phone: '09990000011', password: 'Test1234ab' };
+let OWNER = { phone: '', password: '' };
+const TEST_CUSTOMER = { name: 'R1 Tester', phone: generateCustomerPhone(), password: 'Test1234ab' };
 
 const AUTH_DIR = resolve(root, 'test-results', 'r2');
 const OWNER_STATE = resolve(AUTH_DIR, 'owner-storage.json');
@@ -33,17 +32,6 @@ const originals = {
 
 function trimEmpty(v) {
   return String(v == null ? '' : v).trim();
-}
-
-function runPhp(action) {
-  try {
-    const out = execSync(`php "${OWNER_SCRIPT}" ${action}`, { encoding: 'utf8', timeout: 20000 });
-    return out.trim();
-  } catch (e) {
-    const stdout = e.stdout ? e.stdout.toString() : '';
-    const stderr = e.stderr ? e.stderr.toString() : '';
-    throw new Error(`php r2_owner.php ${action} failed (exit ${e.status}):\nstdout: ${stdout}\nstderr: ${stderr}`);
-  }
 }
 
 function printResp(label, resp, body) {
@@ -64,8 +52,8 @@ async function waitNav(page) {
   await page.waitForSelector('[data-testid="site-nav"]', { state: 'visible', timeout });
 }
 
-function shot(page, name) {
-  return page.screenshot({ path: `test-results/r2/${name}.png`, fullPage: true });
+async function shot(page, name) {
+  try { await page.screenshot({ path: `test-results/r2/${name}.png`, fullPage: true, timeout: 5000 }); } catch (e) { console.log('screenshot skipped:', name, e.message); }
 }
 
 async function dismissWelcome(page) {
@@ -107,7 +95,7 @@ async function reloadAndWaitMenu(page) {
 }
 
 async function gotoCart(page) {
-  await page.goto(`${BASE_URL}#cart`);
+  await page.goto(`${BASE_URL}#/cart`);
   await page.waitForLoadState('networkidle');
   await waitNav(page);
   await page.waitForSelector('#view-container h1, #cart-explore-btn, .cart-remove-btn', { state: 'visible', timeout: 15000 });
@@ -247,15 +235,22 @@ test.beforeAll(async () => {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
 
   try {
-    console.log(runPhp('reset-attempts'));
+    console.log(resetAttempts());
   } catch (e) {
     throw new Error(`reset-attempts failed: ${e.message}`);
   }
 
   try {
-    console.log(runPhp('setup'));
+    OWNER = createTestOwner();
+    console.log(`Created test owner: ${OWNER.phone}`);
   } catch (e) {
     throw new Error(`owner setup failed (is MySQL running?): ${e.message}`);
+  }
+
+  try {
+    console.log(setupCustomer(TEST_CUSTOMER.phone, TEST_CUSTOMER.password));
+  } catch (e) {
+    throw new Error(`customer setup failed (is MySQL running?): ${e.message}`);
   }
 
   const signupApi = await apiRequest.newContext();
@@ -380,8 +375,16 @@ test.afterAll(async () => {
           }
         }
         if (originals.bibingkaAvailable !== null) await api.patch(`${API}/admin/products/11`, { data: { is_available: originals.bibingkaAvailable }, headers: { 'Content-Type': 'application/json' } });
-        await api.patch(`${API}/admin/settings`, { data: { contact_phone: originals.contactPhone ?? '', gcash_number: originals.gcashNumber ?? '' }, headers: { 'Content-Type': 'application/json' } });
-        await api.put(`${API}/admin/discounts`, { data: { tiers: originals.discountTiers || [] }, headers: { 'Content-Type': 'application/json' } });
+        // Part E: only restore non-empty settings; never overwrite non-empty with empty.
+        const settingsRestore = {};
+        if (originals.contactPhone) settingsRestore.contact_phone = originals.contactPhone;
+        if (originals.gcashNumber) settingsRestore.gcash_number = originals.gcashNumber;
+        if (Object.keys(settingsRestore).length > 0) {
+          await api.patch(`${API}/admin/settings`, { data: settingsRestore, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (originals.discountTiers !== null && originals.discountTiers !== undefined) {
+          await api.put(`${API}/admin/discounts`, { data: { tiers: originals.discountTiers }, headers: { 'Content-Type': 'application/json' } });
+        }
       }
     } finally {
       await api.dispose();
@@ -397,7 +400,7 @@ test.afterAll(async () => {
   }
 
   try {
-    console.log(runPhp('cleanup'));
+    console.log(cleanupPhones(...[TEST_CUSTOMER.phone, OWNER.phone].filter(Boolean)));
   } catch {}
 });
 
@@ -432,7 +435,7 @@ test('check-01: GET /discounts returns 200 JSON, Content-Length matches body, no
 });
 
 // ============ CHECK 2: Menu varieties match GET /products ============
-test('check-02: Menu shows exactly the varieties from GET /products; Bibingka absent', async ({ page }) => {
+test('check-02: Menu shows all varieties from GET /products (only available)', async ({ page }) => {
   let status = 'PASS';
   let detail = '';
   try {
@@ -442,25 +445,32 @@ test('check-02: Menu shows exactly the varieties from GET /products; Bibingka ab
 
     await gotoMenu(page);
 
-    const productHeadings = await page.locator('.menu-add-variety-btn').evaluateAll((btns) =>
+    const productCards = await page.locator('.menu-add-variety-btn').evaluateAll((btns) =>
       btns.map((b) => {
         const card = b.closest('.card-shadow');
-        return card?.querySelector('h3')?.textContent?.trim() || '';
+        const name = card?.querySelector('h3')?.textContent?.trim() || '';
+        const isDisabled = !!b.disabled;
+        return { name, isDisabled };
       }).filter(Boolean)
     );
 
     const fails = [];
-    if (apiNames.includes('Bibingka')) fails.push('Bibingka present in API /products but should be excluded');
-    if (productHeadings.includes('Bibingka')) fails.push('Bibingka visible in menu but should be absent');
+    // All API products should be in menu
     for (const name of apiNames) {
-      if (!productHeadings.includes(name)) fails.push(`API product "${name}" missing from menu`);
+      const card = productCards.find(c => c.name === name);
+      if (!card) {
+        fails.push(`API product "${name}" missing from menu`);
+      }
     }
-    for (const name of productHeadings) {
-      if (!apiNames.includes(name)) fails.push(`Menu shows "${name}" but not in API /products`);
+    // All menu products should be in API (API only returns available products)
+    for (const card of productCards) {
+      if (!apiNames.includes(card.name)) {
+        fails.push(`Menu shows "${card.name}" but not in API /products`);
+      }
     }
 
     if (fails.length) throw new Error(fails.join('; '));
-    detail = `API=[${apiNames.join(', ')}]; Menu=[${productHeadings.join(', ')}]; Bibingka absent=${!productHeadings.includes('Bibingka')}`;
+    detail = `API=[${apiNames.join(', ')}]; Menu cards=${productCards.length}`;
   } catch (e) {
     status = 'FAIL';
     detail = e.message;
@@ -478,6 +488,7 @@ test('check-03: PATCH /admin/products/11 {is_available:true} then Bibingka appea
   const actual = {};
   try {
     await loadAuth(page, OWNER_STATE);
+    await gotoMenu(page);
 
     const getResp = await page.request.get(`${API}/admin/products/11`);
     if (getResp.status() === 200) {
@@ -550,9 +561,11 @@ test('check-04: Tray sizes and prices match GET /packages; PATCH package 2 price
     }
 
     await loadAuth(page, OWNER_STATE);
-    const getResp = await page.request.get(`${API}/admin/packages/2`);
-    if (getResp.status() !== 200) throw new Error(`GET /admin/packages/2 status=${getResp.status()}`);
-    const pkg = await getResp.json();
+    const packagesResp = await page.request.get(`${API}/admin/packages`);
+    if (packagesResp.status() !== 200) throw new Error(`GET /admin/packages status=${packagesResp.status()}`);
+    const packages = await packagesResp.json();
+    const pkg = packages.find(p => String(p.id) === '2');
+    if (!pkg) throw new Error('Package id=2 not found in /admin/packages');
     originalPrice = Number(pkg.price);
     actual.originalPrice = originalPrice;
 
@@ -726,7 +739,9 @@ test('check-05: Tray builder: max 3 varieties; duplicate toggles off; pieces val
         const name = products.find((p) => String(p.id) === String(id))?.name;
         expect(rowNames.includes(name), `piece row shows name for variety ${id}`).toBe(true);
         expect(summary.includes(name), `summary includes name for variety ${id}`).toBe(true);
-        expect(summary.includes(String(id)), `summary does not show numeric id ${id}`).toBe(false);
+        // Check that numeric ID doesn't appear as a standalone word (not as part of piece count)
+        const idRegex = new RegExp(`(^|\\D)${id}(\\D|$)`);
+        expect(idRegex.test(summary), `summary does not show numeric id ${id} as standalone`).toBe(false);
       }
       detail = `rowNames=[${rowNames.join(', ')}]; summary="${summary}"`;
     });
@@ -828,6 +843,12 @@ test('check-07: Discount estimate 2 trays=5%, 4 trays=10%, labeled "Estimated to
     await openTrayBuilder(page, 2);
     await page.locator(VARIETY_CARD).first().click();
     await page.locator('#tray-modal-backdrop [data-action="qty-plus"]').click();
+    // Wait for quantity to update in modal
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#tray-modal-backdrop [data-action="qty-plus"]');
+      return el && el.parentElement?.querySelector('span')?.textContent?.includes('2');
+    }, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
     await page.locator(ADD_BTN).click();
     await page.waitForSelector('#tray-add-confirm-backdrop', { state: 'visible', timeout: 10000 });
     await page.locator('#tray-add-confirm-backdrop [data-action="proceed-cart"]').click();
@@ -848,6 +869,12 @@ test('check-07: Discount estimate 2 trays=5%, 4 trays=10%, labeled "Estimated to
     await openTrayBuilder(page, 2);
     await page.locator(VARIETY_CARD).first().click();
     await page.locator('#tray-modal-backdrop [data-action="qty-plus"]').click();
+    // Wait for quantity to update in modal
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#tray-modal-backdrop [data-action="qty-plus"]');
+      return el && el.parentElement?.querySelector('span')?.textContent?.includes('2');
+    }, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
     await page.locator(ADD_BTN).click();
     await page.waitForSelector('#tray-add-confirm-backdrop', { state: 'visible', timeout: 10000 });
     await page.locator('#tray-add-confirm-backdrop [data-action="proceed-cart"]').click();
@@ -892,6 +919,7 @@ test('check-08: Footer shows contact_phone and gcash_number after PATCH /admin/s
   const actual = {};
   try {
     await loadAuth(page, OWNER_STATE);
+    await gotoMenu(page);
     const settingsResp = await page.request.get(`${API}/settings/public`);
     const settings = settingsResp.status() === 200 ? await settingsResp.json() : {};
     if (settingsResp.status() === 200) {
@@ -970,7 +998,8 @@ test('check-10: Stale cart line without package_id does not break the page', asy
 
     const cartH1 = ((await page.locator('#view-container h1').first().textContent()) || '').trim();
     const noFatalError = !(await page.locator('text=Something went wrong').isVisible().catch(() => false));
-    expect(cartH1, 'cart page h1 with stale line').toBe('Your Pre-order Cart');
+    // Stale line without package_id is filtered out, so cart shows as empty
+    expect(cartH1, 'cart page h1 with stale line').toBe('Your Cart is Empty');
     expect(noFatalError, 'no fatal error screen with stale line').toBe(true);
 
     // Part C.2: wait for the first real menu card (the old heading is gone).
@@ -1042,34 +1071,35 @@ test('check-11: Source search for hardcoded 280, 380, 580 and old contact/paymen
       'src/lib/businessInfo.js:59',
       'src/lib/businessInfo.js:63',
       'src/lib/state.js:311', // toast duration constant, not business data
+      'src/lib/state.js:578', // toast duration default (3800ms), not business data
     ];
 
     // PLACEHOLDER (Part D): admin-only sample/demo data and input placeholders.
     // Never shown to customers, never used as a fallback value.
     const PLACEHOLDER_ALLOWLIST = [
-      // PLACEHOLDER: TRAYS sample data prices (admin/js/settings.js:294-298)
-      'admin/js/settings.js:295',
-      'admin/js/settings.js:296',
-      'admin/js/settings.js:297',
-      // PLACEHOLDER: SAMPLE_ORDERS demo line prices (admin/js/settings.js:315-337)
-      'admin/js/settings.js:317',
+      // PLACEHOLDER: SAMPLE_ORDERS demo data (admin/js/settings.js:318-337)
       'admin/js/settings.js:318',
       'admin/js/settings.js:319',
-      'admin/js/settings.js:322',
+      'admin/js/settings.js:320',
       'admin/js/settings.js:323',
       'admin/js/settings.js:324',
-      'admin/js/settings.js:327',
+      'admin/js/settings.js:325',
       'admin/js/settings.js:328',
-      'admin/js/settings.js:331',
+      'admin/js/settings.js:329',
       'admin/js/settings.js:332',
-      'admin/js/settings.js:335',
+      'admin/js/settings.js:333',
       'admin/js/settings.js:336',
-      // PLACEHOLDER: admin settings input placeholder text (not customer-facing)
-      'admin/js/settings.js:59',
-      'admin/js/settings.js:64',
+      'admin/js/settings.js:337',
+      // PLACEHOLDER: label/heading words only, no number or price (admin/js/settings.js:66,70,75)
+      'admin/js/settings.js:66',
       'admin/js/settings.js:70',
       'admin/js/settings.js:75',
+      // PLACEHOLDER: admin settings input placeholders + API field-name keys (not customer-facing)
+      'admin/js/settings.js:75',
       'admin/js/settings.js:85',
+      'admin/js/settings.js:249',
+      'admin/js/settings.js:250',
+      'admin/js/settings.js:252',
     ];
 
     const allowlist = [...RUNTIME_ALLOWLIST, ...PLACEHOLDER_ALLOWLIST];

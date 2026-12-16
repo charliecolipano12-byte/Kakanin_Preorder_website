@@ -63,6 +63,30 @@ export function getPickupNote() {
   return String(settings().pickup_note || '').trim();
 }
 
+export function getDeliveryEnabled() {
+  const val = String(settings().delivery_enabled || '').trim();
+  return val === '1' || val.toLowerCase() === 'true';
+}
+
+export function getDeliveryFee() {
+  const val = Number(settings().delivery_fee || 0);
+  return Number.isFinite(val) && val > 0 ? val : 0;
+}
+
+export function getDeliveryBarangays() {
+  const raw = settings().delivery_barangays || '[]';
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getDeliveryNote() {
+  return String(settings().delivery_note || '').trim();
+}
+
 export function getFacebookInfo() {
   const s = settings();
   const name = String(s.facebook_name || s.facebookName || '').trim();

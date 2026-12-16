@@ -1,0 +1,25 @@
+# Kakanin API public root (Apache 2.4).
+# Single entry point routing: every API request is rewritten to index.php.
+# Static assets inside public/ stay reachable; dotfiles and sensitive files do not.
+
+Options -Indexes
+
+# Block dotfiles even inside public/
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Block sensitive extensions inside public/ (defense in depth)
+<FilesMatch "\.(env|sql|log|md|lock|ini|sh|bat)$">
+    Require all denied
+</FilesMatch>
+
+# Static assets (incl. .json) remain reachable inside public/
+<FilesMatch "\.(json|js|css|jpg|jpeg|png|gif|webp|svg|ico|woff|woff2|ttf|eot)$">
+    Require all granted
+</FilesMatch>
+
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

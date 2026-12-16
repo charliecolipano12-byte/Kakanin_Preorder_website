@@ -109,6 +109,8 @@ export function renderConfirmation() {
   const method = String(order.payment_method || '').toLowerCase();
   const methodLabel = PAYMENT_LABELS[method] || (order.payment_method ? String(order.payment_method) : '');
   const details = paymentDetails(method);
+  const fulfillment = order.fulfillment || 'pickup';
+  const isDelivery = fulfillment === 'delivery';
 
   const itemRows = items
     .map((item) => {
@@ -139,17 +141,26 @@ export function renderConfirmation() {
       </div>
 
       <div class="confirmation-card">
-        <div class="confirmation-meta">
-          <div class="confirmation-meta-block">
-            <span class="confirmation-meta-label">Order number</span>
-            <strong id="confirmation-order-number" class="confirmation-number" data-order-id="${escapeAttr(order.id)}">${escapeHtml(order.id)}</strong>
+        ${isDelivery ? `
+        <div class="confirmation-delivery mb-4 p-4 bg-[#f4ede3] rounded-[10px] border border-[#e7ddd1] space-y-1">
+          <div class="confirmation-pickup-row">
+            <span class="confirmation-pickup-label">${getIconSvg('truck', 'w-4 h-4')}</span>
+            <span>Delivery to ${escapeHtml(order.delivery_barangay || '')}</span>
           </div>
-          <div class="confirmation-meta-block confirmation-meta-block--right">
-            <span class="confirmation-meta-label">Status</span>
-            <span class="confirmation-status">${escapeHtml(order.status ? order.status.charAt(0).toUpperCase() + order.status.slice(1) : 'Pending')}</span>
+          <div class="confirmation-pickup-row">
+            <span class="confirmation-pickup-label">${getIconSvg('mapPin', 'w-4 h-4')}</span>
+            <span>${escapeHtml(order.delivery_address || '')}${order.delivery_landmark ? ` (${escapeHtml(order.delivery_landmark)})` : ''}</span>
+          </div>
+          <div class="confirmation-pickup-row">
+            <span class="confirmation-pickup-label">${getIconSvg('calendar', 'w-4 h-4')}</span>
+            <span>${escapeHtml(formatPickupDate(order.pickup_date))}${order.pickup_time ? ` · ${escapeHtml(formatPickupTime(order.pickup_time))}` : " · No set time; we'll confirm with you"}</span>
+          </div>
+          <div class="confirmation-total-row">
+            <span>Delivery fee</span>
+            <span class="tabular-nums">${Number(order.delivery_fee || 0) === 0 ? 'Free' : peso(order.delivery_fee || 0)}</span>
           </div>
         </div>
-
+        ` : `
         <div class="confirmation-pickup">
           <div class="confirmation-pickup-row">
             <span class="confirmation-pickup-label">${getIconSvg('calendar', 'w-4 h-4')}</span>
@@ -160,6 +171,7 @@ export function renderConfirmation() {
             <span>${order.pickup_time ? escapeHtml(formatPickupTime(order.pickup_time)) : "No set time; we'll confirm with you"}</span>
           </div>
         </div>
+        `}
 
         <div class="confirmation-section">
           <h2 class="confirmation-section-title">Your trays</h2>

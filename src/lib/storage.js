@@ -136,7 +136,6 @@ const INITIAL_USERS = [
   }
 ];
 const INITIAL_SETTINGS = {
-  gcashName: "Mylen Villarante",
   gcashNumber: "0946 435 1750",
   // Business contact details shown to customers. Update these in Store Settings
   // once the owner confirms the official information.

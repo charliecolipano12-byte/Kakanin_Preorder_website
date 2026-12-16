@@ -27,6 +27,8 @@ import { renderAuth, bindAuthEvents } from './views/client/auth.js';
 import { renderAboutContact, bindAboutContactEvents } from './views/client/aboutContact.js';
 import { renderTrackOrder, bindTrackOrderEvents } from './views/client/trackOrder.js';
 import { renderProfile, bindProfileEvents } from './views/client/profile.js';
+import { renderVerifyEmail, initVerifyEmail } from './views/client/verifyEmail.js';
+import { renderPrivacy, bindPrivacyEvents } from './views/client/privacy.js';
 import { renderToast } from './views/shared/toast.js';
 import { renderWelcomeModal, bindWelcomeEvents } from './views/shared/welcomeModal.js';
 
@@ -254,6 +256,10 @@ function renderViewContent(viewContainer) {
       viewContainer.innerHTML = renderProfile();
       bindProfileEvents();
       break;
+    case 'verify-email':
+      viewContainer.innerHTML = renderVerifyEmail();
+      initVerifyEmail();
+      break;
     case 'admin':
       // The owner dashboard now lives in the standalone admin/ pages.
       window.location.replace(new URL('admin/index.html', document.baseURI).href);
@@ -269,6 +275,10 @@ function renderViewContent(viewContainer) {
     case 'track':
       viewContainer.innerHTML = renderTrackOrder();
       bindTrackOrderEvents();
+      break;
+    case 'privacy':
+      viewContainer.innerHTML = renderPrivacy();
+      bindPrivacyEvents();
       break;
     default:
       viewContainer.innerHTML = renderLanding();

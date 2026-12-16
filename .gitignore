@@ -9,3 +9,6 @@ Thumbs.db
 !.env.example
 .kilo/
 /_cleanup/
+test-results/
+build.out
+.env

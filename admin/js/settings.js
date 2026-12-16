@@ -2,14 +2,28 @@ import Data from './data.js';
 import { initIcons, renderShell, getBadgeCounts } from './shell.js';
 import { normalizePhilippinePhone } from '../../src/lib/validation.js';
 import { esc } from '../../src/lib/escape.js';
+import { catalog } from '../../src/lib/api.js';
+
+let settingsContainer = null;
 
 export function initSettings(container) {
+  settingsContainer = container;
   render(container);
 }
 
-function render(container) {
+function render(container) { settingsContainer = container;
   const settings = Data.getSettings();
   const trays = Data.getTrayPackages();
+  let deliveryBarangays = [];
+  try {
+    const rawBarangays = settings.delivery_barangays;
+    if (rawBarangays) {
+      const parsed = JSON.parse(rawBarangays);
+      if (Array.isArray(parsed)) deliveryBarangays = parsed;
+    }
+  } catch {
+    deliveryBarangays = [];
+  }
   container.innerHTML = `
     <section class="page-heading">
       <div>
@@ -19,7 +33,7 @@ function render(container) {
       </div>
     </section>
 
-    <div id="settingsError" style="margin:0 15px 10px;padding:8px 12px;border:1px solid #f5c6c3;background:#fdf3f2;color:#b3261e;font-size:11px;border-radius:8px;display:none;"></div>
+
 
     <section class="directory-card" style="margin-top:14px;">
       <div style="padding:0 15px 12px;">
@@ -49,45 +63,52 @@ function render(container) {
 
     <section class="directory-card" style="margin-top:14px;">
       <div style="padding:0 15px 15px;">
-        <h2 style="font:700 18px 'Playfair Display',Georgia,serif;color:var(--ink);margin-bottom:12px;">GCash &amp; Pickup</h2>
+        <h2 style="font:700 18px 'Playfair Display',Georgia,serif;color:var(--ink);margin-bottom:12px;">GCash, Pickup &amp; Delivery</h2>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="field">
-            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">GCash Account Name <span style="color:#b3261e;">*</span></label>
-            <input id="settingGcashName" type="text" value="${esc(settings.gcashName || '')}" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
-          </div>
-          <div class="field">
             <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">GCash Account Number <span style="color:#b3261e;">*</span></label>
-            <input id="settingGcashNumber" type="text" value="${esc(settings.gcashNumber || '')}" placeholder="0946 435 1750" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
+            <input id="settingGcashNumber" type="text" value="${esc(settings.gcash_number || '')}" placeholder="09XXXXXXXXX" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
             <div id="settingGcashNumber-error" style="color:#b3261e;font-size:11px;margin-top:4px;display:none;"></div>
           </div>
           <div class="field" style="grid-column:span 2;">
             <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Business Phone Number</label>
-            <input id="settingBusinessPhone" type="text" value="${esc(settings.businessPhone || '')}" placeholder="09XX XXX XXXX" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
+            <input id="settingBusinessPhone" type="text" value="${esc(settings.contact_phone || '')}" placeholder="09XX XXX XXXX" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
             <p style="font-size:10px;color:var(--muted);margin-top:4px;">Shown to customers on the website. Leave blank to hide the call link until the official number is confirmed.</p>
             <div id="settingBusinessPhone-error" style="color:#b3261e;font-size:11px;margin-top:4px;display:none;"></div>
           </div>
           <div class="field" style="grid-column:span 2;">
-            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Facebook Page Name</label>
-            <input id="settingFacebookName" type="text" value="${esc(settings.facebookName || '')}" placeholder="Mylen Villarante" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
-            <p style="font-size:10px;color:var(--muted);margin-top:4px;">Label shown to customers for your Facebook page. Leave blank to show a placeholder.</p>
-          </div>
-          <div class="field" style="grid-column:span 2;">
-            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Facebook Page URL</label>
-            <input id="settingFacebookUrl" type="url" value="${esc(settings.facebookUrl || '')}" placeholder="https://www.facebook.com/your-page" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
-            <p style="font-size:10px;color:var(--muted);margin-top:4px;">Official business page URL. Leave blank to keep the storefront link clearly marked as a placeholder.</p>
-            <div id="settingFacebookUrl-error" style="color:#b3261e;font-size:11px;margin-top:4px;display:none;"></div>
-          </div>
-          <div class="field" style="grid-column:span 2;">
             <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Pickup Location Address <span style="color:#b3261e;">*</span></label>
-            <input id="settingPickupLocation" type="text" value="${esc(settings.pickupLocation || '')}" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
+            <input id="settingPickupLocation" type="text" value="${esc(settings.contact_address || '')}" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
           </div>
           <div class="field" style="grid-column:span 2;">
             <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Pickup Hours Note</label>
-            <input id="settingPickupHours" type="text" value="${esc(settings.pickupHoursNote || '')}" placeholder="Daily, flexible hours arranged with customer" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
+            <input id="settingPickupHours" type="text" value="${esc(settings.pickup_note || '')}" placeholder="Daily, flexible hours arranged with customer" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
+          </div>
+
+          <div class="field" style="grid-column:span 2;">
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Delivery Enabled</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input id="settingDeliveryEnabled" type="checkbox" ${String(settings.delivery_enabled) === '1' ? 'checked' : ''} style="width:18px;height:18px;accent-color:#754426;" />
+              <span style="font-size:13px;color:var(--ink);">Allow customers to choose delivery for Calinan District barangays</span>
+            </div>
+          </div>
+          <div class="field" style="grid-column:span 2;">
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Delivery Fee (PHP) <span style="color:#b3261e;">*</span></label>
+            <input id="settingDeliveryFee" type="number" value="${Number(settings.delivery_fee || 0)}" min="0" step="1" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;" />
+          </div>
+          <div class="field" style="grid-column:span 2;">
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Delivery Barangays (JSON array)</label>
+            <textarea id="settingDeliveryBarangays" rows="6" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;resize:vertical;" placeholder='["Barangay 1", "Barangay 2", "Barangay 3"]'>${esc(JSON.stringify(deliveryBarangays, null, 2))}</textarea>
+            <p style="font-size:10px;color:var(--muted);margin-top:4px;">Enter a valid JSON array of barangay names for Calinan District. Leave empty to disable delivery selection.</p>
+          </div>
+          <div class="field" style="grid-column:span 2;">
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px;">Delivery Note</label>
+            <textarea id="settingDeliveryNote" rows="3" style="width:100%;padding:8px;border:1px solid var(--line-soft);border-radius:8px;background:var(--paper);font:inherit;resize:vertical;">${esc(settings.delivery_note || '')}</textarea>
+            <p style="font-size:10px;color:var(--muted);margin-top:4px;">Shown to customers at checkout when delivery is selected (e.g. cut-off times, coverage notes).</p>
           </div>
         </div>
-        <div style="margin-top:14px;">
-          <button type="button" id="saveSettings" class="button button-primary" style="padding:10px 18px;font-size:13px;">Save Settings</button>
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <div id="settingsError" role="alert" style="display:none;flex-basis:100%;padding:8px 12px;border:1px solid #f5c6c3;background:#fdf3f2;color:#b3261e;font-size:12px;border-radius:8px;"></div><div id="settingsSuccess" role="status" style="display:none;color:#1e7b34;font-size:12px;font-weight:700;"></div><button type="button" id="saveSettings" class="button button-primary" style="padding:10px 18px;font-size:13px;">Save Settings</button>
         </div>
       </div>
     </section>
@@ -105,7 +126,7 @@ function render(container) {
     </section>
   `;
   initIcons();
-  bindEvents();
+  bindEvents(container);
 }
 
 function setFieldError(input, errorId, message) {
@@ -130,20 +151,19 @@ function clearFieldError(input, errorId) {
   }
 }
 
-function bindEvents() {
-  document.getElementById('saveSettings')?.addEventListener('click', saveSettings);
-  document.getElementById('btnLoadSample')?.addEventListener('click', loadSampleData);
-  document.getElementById('btnClearSample')?.addEventListener('click', openClearConfirm);
+function bindEvents(container) {
+  container?.querySelector('#saveSettings')?.addEventListener('click', saveSettings);
+  container?.querySelector('#btnLoadSample')?.addEventListener('click', loadSampleData);
+  container?.querySelector('#btnClearSample')?.addEventListener('click', openClearConfirm);
 
-  const gcashInput = document.getElementById('settingGcashNumber');
-  const businessInput = document.getElementById('settingBusinessPhone');
-  const facebookUrlInput = document.getElementById('settingFacebookUrl');
+  const gcashInput = container?.querySelector('#settingGcashNumber');
+  const businessInput = container?.querySelector('#settingBusinessPhone');
 
   const validateGcash = () => {
     if (!gcashInput) return '';
     const value = gcashInput.value.trim();
     if (!value) return 'GCash account number is required.';
-    if (!normalizePhilippinePhone(value)) return 'Enter a valid GCash mobile number (e.g. 0946 435 1750).';
+    if (!normalizePhilippinePhone(value)) return 'Enter an 11-digit mobile number starting with 09, like 09XXXXXXXXX.';
     return '';
   };
 
@@ -151,15 +171,7 @@ function bindEvents() {
     if (!businessInput) return '';
     const value = businessInput.value.trim();
     if (!value) return '';
-    if (!normalizePhilippinePhone(value)) return 'Enter a valid business phone number (e.g. 0951 886 4526), or leave it blank.';
-    return '';
-  };
-
-  const validateFacebookUrl = () => {
-    if (!facebookUrlInput) return '';
-    const value = facebookUrlInput.value.trim();
-    if (!value) return '';
-    if (!/^https?:\/\//i.test(value)) return 'Enter a valid Facebook page URL starting with http:// or https://, or leave it blank.';
+    if (!normalizePhilippinePhone(value)) return 'Enter an 11-digit mobile number starting with 09, like 09XXXXXXXXX, or leave it blank.';
     return '';
   };
 
@@ -175,87 +187,143 @@ function bindEvents() {
 
   bindField(gcashInput, 'settingGcashNumber-error', validateGcash);
   bindField(businessInput, 'settingBusinessPhone-error', validateBusiness);
-  bindField(facebookUrlInput, 'settingFacebookUrl-error', validateFacebookUrl);
 }
 
-function saveSettings() {
-  const errEl = document.getElementById('settingsError');
-  const gcashNameInput = document.getElementById('settingGcashName');
+async function saveSettings() {
+  clearSaveMessages();
   const gcashNumberInput = document.getElementById('settingGcashNumber');
   const businessPhoneInput = document.getElementById('settingBusinessPhone');
-  const facebookNameInput = document.getElementById('settingFacebookName');
-  const facebookUrlInput = document.getElementById('settingFacebookUrl');
   const pickupLocationInput = document.getElementById('settingPickupLocation');
-  const pickupHours = document.getElementById('settingPickupHours')?.value.trim();
+  const pickupHoursInput = document.getElementById('settingPickupHours');
+  const deliveryEnabledInput = document.getElementById('settingDeliveryEnabled');
+  const deliveryFeeInput = document.getElementById('settingDeliveryFee');
+  const deliveryBarangaysInput = document.getElementById('settingDeliveryBarangays');
+  const deliveryNoteInput = document.getElementById('settingDeliveryNote');
 
-  const gcashName = gcashNameInput?.value.trim() || '';
   const gcashNumberRaw = gcashNumberInput?.value.trim() || '';
   const gcashNumber = normalizePhilippinePhone(gcashNumberRaw);
   const businessPhoneRaw = businessPhoneInput?.value.trim() || '';
   const businessPhone = businessPhoneRaw ? normalizePhilippinePhone(businessPhoneRaw) : null;
-  const facebookName = facebookNameInput?.value.trim() || '';
-  const facebookUrl = facebookUrlInput?.value.trim() || '';
   const pickupLocation = pickupLocationInput?.value.trim() || '';
+  const pickupHours = pickupHoursInput?.value.trim() || '';
+  const deliveryEnabled = deliveryEnabledInput?.checked ? 1 : 0;
+  const deliveryFee = Number(deliveryFeeInput?.value) || 0;
+  let deliveryBarangays = [];
+  try {
+    const barangaysText = deliveryBarangaysInput?.value.trim() || '[]';
+    const parsedBarangays = JSON.parse(barangaysText);
+    if (!Array.isArray(parsedBarangays) || parsedBarangays.some((b) => typeof b !== 'string' || b.trim() === '')) {
+      throw new Error('Invalid');
+    }
+    deliveryBarangays = parsedBarangays;
+  } catch (e) {
+    showSaveError('Delivery barangays must be a valid JSON array of non-empty strings.');
+    deliveryBarangaysInput?.focus({ preventScroll: true });
+    return;
+  }
+  const deliveryNote = deliveryNoteInput?.value.trim() || '';
 
   clearFieldError(gcashNumberInput, 'settingGcashNumber-error');
   clearFieldError(businessPhoneInput, 'settingBusinessPhone-error');
-  clearFieldError(facebookUrlInput, 'settingFacebookUrl-error');
 
-  if (!gcashName) { showErr(errEl, 'GCash account name is required.'); gcashNameInput?.focus(); return; }
   if (!gcashNumber) {
-    const message = gcashNumberRaw ? 'Enter a valid GCash mobile number (e.g. 0946 435 1750).' : 'GCash account number is required.';
-    showErr(errEl, message);
+    const message = gcashNumberRaw ? 'Enter an 11-digit mobile number starting with 09, like 09XXXXXXXXX.' : 'GCash account number is required.';
+    showSaveError(message);
     setFieldError(gcashNumberInput, 'settingGcashNumber-error', message);
-    gcashNumberInput?.focus();
+    gcashNumberInput?.focus({ preventScroll: true });
     return;
   }
   if (businessPhoneRaw && !businessPhone) {
-    const message = 'Enter a valid business phone number (e.g. 0951 886 4526), or leave it blank.';
-    showErr(errEl, message);
+    const message = 'Enter an 11-digit mobile number starting with 09, like 09XXXXXXXXX, or leave it blank.';
+    showSaveError(message);
     setFieldError(businessPhoneInput, 'settingBusinessPhone-error', message);
-    businessPhoneInput?.focus();
+    businessPhoneInput?.focus({ preventScroll: true });
     return;
   }
-  if (facebookUrl && !/^https?:\/\//i.test(facebookUrl)) {
-    const message = 'Enter a valid Facebook page URL starting with http:// or https://, or leave it blank.';
-    showErr(errEl, message);
-    setFieldError(facebookUrlInput, 'settingFacebookUrl-error', message);
-    facebookUrlInput?.focus();
-    return;
-  }
-  if (!pickupLocation) { showErr(errEl, 'Pickup location address is required.'); pickupLocationInput?.focus(); return; }
+  if (!pickupLocation) { showSaveError('Pickup location address is required.'); pickupLocationInput?.focus({ preventScroll: true }); return; }
+  if (deliveryEnabled && deliveryFee < 0) { showSaveError('Delivery fee must be a positive number.'); deliveryFeeInput?.focus({ preventScroll: true }); return; }
+  if (deliveryEnabled && deliveryBarangays.length === 0) { showSaveError('At least one delivery barangay is required when delivery is enabled.'); deliveryBarangaysInput?.focus({ preventScroll: true }); return; }
 
   const settings = Data.getSettings();
-  const updated = Data.updateSettings({
-    gcashName,
-    gcashNumber,
-    businessPhone: businessPhone || '',
-    facebookName,
-    facebookUrl,
-    pickupLocation,
-    pickupHoursNote: pickupHours || settings.pickupHoursNote,
-  });
+  const settingsResult = await Data.updateSettings({
+    gcash_number: gcashNumber,
+    contact_phone: businessPhone || '',
+    contact_address: pickupLocation,
+    pickup_note: pickupHours || settings.pickup_note || '',
+    delivery_enabled: deliveryEnabled,
+    delivery_fee: deliveryFee,
+    delivery_barangays: JSON.stringify(deliveryBarangays),
+    delivery_note: deliveryNote,
+  }).catch((err) => ({ ok: false, error: err }));
+
+  if (settingsResult && settingsResult.ok === false) {
+    showSaveError(serverErrorMessage(settingsResult.error));
+    return;
+  }
 
   // Save tray prices
   const trays = Data.getTrayPackages();
   let trayOk = true;
+  let firstInvalidTray = null;
   document.querySelectorAll('input[data-tray-id]').forEach((inp) => {
     const id = inp.dataset.trayId;
     const val = Number(inp.value);
-    if (!Number.isFinite(val) || val < 0) { trayOk = false; return; }
-    const t = trays.find((x) => x.id === id);
+    if (!Number.isFinite(val) || val < 0) { trayOk = false; if (!firstInvalidTray) firstInvalidTray = inp; return; }
+    const t = trays.find((x) => Number(x.id) === Number(id));
     if (t) t.price = val;
   });
-  if (!trayOk) { showErr(errEl, 'All tray prices must be valid numbers.'); return; }
-  trays.forEach((t) => Data.saveTrayPackage(t));
+  if (!trayOk) { showSaveError('All tray prices must be valid numbers.'); firstInvalidTray?.focus({ preventScroll: true }); return; }
+  const trayResults = await Promise.all(trays.map((t) => Data.saveTrayPackage(t)));
+  const trayFailure = trayResults.find((r) => r && r.ok === false);
+  if (trayFailure) { showSaveError(serverErrorMessage(trayFailure.error)); return; }
 
-  errEl.style.display = 'none';
+  try {
+    await Data.load();
+  } catch (err) {
+    showSaveError(serverErrorMessage(err));
+    return;
+  }
+  const liveContainer = document.getElementById('settingsContainer') || settingsContainer;
+  if (liveContainer) render(liveContainer);
+  clearSaveMessages();
+  showSaveSuccess();
   showSampleToast('Settings saved.');
 }
 
-function showErr(errEl, msg) {
+function clearSaveMessages() {
+  const errEl = document.getElementById('settingsError');
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.style.display = 'none';
+  }
+  const okEl = document.getElementById('settingsSuccess');
+  if (okEl) {
+    okEl.textContent = '';
+    okEl.style.display = 'none';
+  }
+}
+
+function showSaveError(msg) {
+  clearSaveMessages();
+  const errEl = document.getElementById('settingsError');
+  if (!errEl) return;
   errEl.textContent = msg;
   errEl.style.display = 'block';
+  errEl.scrollIntoView({ block: 'center' });
+}
+
+function showSaveSuccess() {
+  clearSaveMessages();
+  const okEl = document.getElementById('settingsSuccess');
+  if (!okEl) return;
+  okEl.textContent = 'Settings saved';
+  okEl.style.display = 'block';
+  okEl.scrollIntoView({ block: 'center' });
+}
+
+function serverErrorMessage(err) {
+  const message = err && typeof err.message === 'string' ? err.message.trim() : '';
+  return message || 'Something went wrong. Please try again.';
 }
 
 /* ---------- Sample data ---------- */
@@ -268,21 +336,15 @@ const SAMPLE_CUSTOMERS = [
   { id: 'sample-user-luz', name: 'Luzviminda Garcia', phone: '09215678901' },
 ];
 
-const TRAYS = [
-  { id: 'aluminum-tray', name: 'Aluminum Tray', pieces: 30, price: 280 },
-  { id: 'medium-bilao', name: 'Medium Bilao', pieces: 50, price: 380 },
-  { id: 'large-bilao', name: 'Large Bilao', pieces: 100, price: 580 },
-];
-
-function sampleItem(trayId, trayName, pieces, price) {
+function sampleItem(trayId, trayName, pieces) {
   return {
     trayPackageId: trayId,
     trayPackageName: trayName,
     trayPieces: pieces,
     pieces: pieces,
-    unitPrice: price,
+    unitPrice: 0,
     quantity: 1,
-    totalPrice: price,
+    totalPrice: 0,
     varietyIds: [],
     varietyNames: [],
     varietyPieces: null,
@@ -291,29 +353,29 @@ function sampleItem(trayId, trayName, pieces, price) {
 
 const SAMPLE_ORDERS = [
   // Maria Santos - 3 orders (returning)
-  { id: 'AMK-20261113-001', customerId: 'sample-user-maria', customerName: 'Maria Santos', customerPhone: '09171234567', status: 'pending', preferredPickupDate: '2026-11-13', preferredPickupTime: '10:00 AM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30, 280)], totalPrice: 280 },
-  { id: 'AMK-20261115-005', customerId: 'sample-user-maria', customerName: 'Maria Santos', customerPhone: '09171234567', status: 'completed', preferredPickupDate: '2026-11-15', preferredPickupTime: '1:00 PM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50, 380)], totalPrice: 380 },
-  { id: 'AMK-20261118-009', customerId: 'sample-user-maria', customerName: 'Maria Santos', customerPhone: '09171234567', status: 'ready', preferredPickupDate: '2026-11-18', preferredPickupTime: '3:30 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30, 280)], totalPrice: 280 },
+  { id: 'AMK-20261113-001', customerId: 'sample-user-maria', customerName: 'Maria Santos', customerPhone: '09171234567', status: 'pending', preferredPickupDate: '2026-11-13', preferredPickupTime: '10:00 AM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30)] },
+  { id: 'AMK-20261115-005', customerId: 'sample-user-maria', customerName: 'Maria Santos', customerPhone: '09171234567', status: 'completed', preferredPickupDate: '2026-11-15', preferredPickupTime: '1:00 PM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50)] },
+  { id: 'AMK-20261118-009', customerId: 'sample-user-maria', customerName: 'Maria Santos', customerPhone: '09171234567', status: 'ready', preferredPickupDate: '2026-11-18', preferredPickupTime: '3:30 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30)] },
 
   // Jose Reyes - 3 orders (returning)
-  { id: 'AMK-20261113-002', customerId: 'sample-user-jose', customerName: 'Jose Reyes', customerPhone: '09182345678', status: 'confirmed', preferredPickupDate: '2026-11-13', preferredPickupTime: '2:00 PM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50, 380)], totalPrice: 380 },
-  { id: 'AMK-20261116-006', customerId: 'sample-user-jose', customerName: 'Jose Reyes', customerPhone: '09182345678', status: 'cancelled', preferredPickupDate: '2026-11-16', preferredPickupTime: '4:00 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('large-bilao', 'Large Bilao', 100, 580)], totalPrice: 580 },
-  { id: 'AMK-20261119-010', customerId: 'sample-user-jose', customerName: 'Jose Reyes', customerPhone: '09182345678', status: 'completed', preferredPickupDate: '2026-11-19', preferredPickupTime: '11:30 AM', paymentMethod: 'Maribank', allergiesOrNotes: '', items: [sampleItem('large-bilao', 'Large Bilao', 100, 580)], totalPrice: 580 },
+  { id: 'AMK-20261113-002', customerId: 'sample-user-jose', customerName: 'Jose Reyes', customerPhone: '09182345678', status: 'confirmed', preferredPickupDate: '2026-11-13', preferredPickupTime: '2:00 PM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50)] },
+  { id: 'AMK-20261116-006', customerId: 'sample-user-jose', customerName: 'Jose Reyes', customerPhone: '09182345678', status: 'cancelled', preferredPickupDate: '2026-11-16', preferredPickupTime: '4:00 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('large-bilao', 'Large Bilao', 100)] },
+  { id: 'AMK-20261119-010', customerId: 'sample-user-jose', customerName: 'Jose Reyes', customerPhone: '09182345678', status: 'completed', preferredPickupDate: '2026-11-19', preferredPickupTime: '11:30 AM', paymentMethod: 'Maribank', allergiesOrNotes: '', items: [sampleItem('large-bilao', 'Large Bilao', 100)] },
 
   // Ana Dela Cruz - 2 orders
-  { id: 'AMK-20261114-003', customerId: 'sample-user-ana', customerName: 'Ana Dela Cruz', customerPhone: '09193456789', status: 'ready', preferredPickupDate: '2026-11-14', preferredPickupTime: '11:00 AM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('large-bilao', 'Large Bilao', 100, 580)], totalPrice: 580 },
-  { id: 'AMK-20261116-007', customerId: 'sample-user-ana', customerName: 'Ana Dela Cruz', customerPhone: '09193456789', status: 'pending', preferredPickupDate: '2026-11-16', preferredPickupTime: '9:00 AM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30, 280)], totalPrice: 280 },
+  { id: 'AMK-20261114-003', customerId: 'sample-user-ana', customerName: 'Ana Dela Cruz', customerPhone: '09193456789', status: 'ready', preferredPickupDate: '2026-11-14', preferredPickupTime: '11:00 AM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('large-bilao', 'Large Bilao', 100)] },
+  { id: 'AMK-20261116-007', customerId: 'sample-user-ana', customerName: 'Ana Dela Cruz', customerPhone: '09193456789', status: 'pending', preferredPickupDate: '2026-11-16', preferredPickupTime: '9:00 AM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30)] },
 
   // Carlos Mendoza - 2 orders (returning)
-  { id: 'AMK-20261114-004', customerId: 'sample-user-carlos', customerName: 'Carlos Mendoza', customerPhone: '09204567890', status: 'completed', preferredPickupDate: '2026-11-14', preferredPickupTime: '3:00 PM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30, 280)], totalPrice: 280 },
-  { id: 'AMK-20261117-008', customerId: 'sample-user-carlos', customerName: 'Carlos Mendoza', customerPhone: '09204567890', status: 'confirmed', preferredPickupDate: '2026-11-17', preferredPickupTime: '12:00 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50, 380)], totalPrice: 380 },
+  { id: 'AMK-20261114-004', customerId: 'sample-user-carlos', customerName: 'Carlos Mendoza', customerPhone: '09204567890', status: 'completed', preferredPickupDate: '2026-11-14', preferredPickupTime: '3:00 PM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30)] },
+  { id: 'AMK-20261117-008', customerId: 'sample-user-carlos', customerName: 'Carlos Mendoza', customerPhone: '09204567890', status: 'confirmed', preferredPickupDate: '2026-11-17', preferredPickupTime: '12:00 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50)] },
 
   // Luzviminda Garcia - 2 orders
-  { id: 'AMK-20261119-011', customerId: 'sample-user-luz', customerName: 'Luzviminda Garcia', customerPhone: '09215678901', status: 'cancelled', preferredPickupDate: '2026-11-19', preferredPickupTime: '2:00 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30, 280)], totalPrice: 280 },
-  { id: 'AMK-20261119-012', customerId: 'sample-user-luz', customerName: 'Luzviminda Garcia', customerPhone: '09215678901', status: 'pending', preferredPickupDate: '2026-11-19', preferredPickupTime: '10:30 AM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50, 380)], totalPrice: 380 },
+  { id: 'AMK-20261119-011', customerId: 'sample-user-luz', customerName: 'Luzviminda Garcia', customerPhone: '09215678901', status: 'cancelled', preferredPickupDate: '2026-11-19', preferredPickupTime: '2:00 PM', paymentMethod: 'Cash on pickup', allergiesOrNotes: '', items: [sampleItem('aluminum-tray', 'Aluminum Tray', 30)] },
+  { id: 'AMK-20261119-012', customerId: 'sample-user-luz', customerName: 'Luzviminda Garcia', customerPhone: '09215678901', status: 'pending', preferredPickupDate: '2026-11-19', preferredPickupTime: '10:30 AM', paymentMethod: 'GCash', allergiesOrNotes: '', items: [sampleItem('medium-bilao', 'Medium Bilao', 50)] },
 ];
 
-function loadSampleData() {
+async function loadSampleData() {
   const orders = Data.getOrders();
   if (orders.some((o) => o.sampleData === true)) {
     document.getElementById('btnLoadSample').disabled = true;
@@ -338,10 +400,25 @@ function loadSampleData() {
     });
   });
 
+  // Prices come from the server package catalog (GET /packages), matched by tray name.
+  let serverPackages = [];
+  try {
+    const pkgs = await catalog.getPackages();
+    if (Array.isArray(pkgs)) serverPackages = pkgs;
+  } catch {
+    serverPackages = [];
+  }
+  const priceByName = new Map(serverPackages.map((p) => [String(p.name ?? '').trim().toLowerCase(), Number(p.price) || 0]));
+
   // Add sample orders with createdAt timestamps
   SAMPLE_ORDERS.forEach((o, i) => {
     o.sampleData = true;
     o.createdAt = new Date(baseTime + (i + 5) * 3600000).toISOString();
+    o.items.forEach((it) => {
+      it.unitPrice = priceByName.get(String(it.trayPackageName || '').trim().toLowerCase()) || 0;
+      it.totalPrice = it.unitPrice * (Number(it.quantity) || 1);
+    });
+    o.totalPrice = o.items.reduce((sum, it) => sum + (Number(it.totalPrice) || 0), 0);
   });
 
   // Persist via raw localStorage (StorageService has no generic save for users/orders)

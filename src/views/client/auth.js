@@ -93,6 +93,20 @@ export function renderAuth() {
               />
               <p id="auth-name-error" class="text-xs text-[#b3261e] mt-1 hidden"></p>
             </div>
+
+            <div>
+              <label for="auth-email-addr" class="block text-xs font-semibold text-[#332b25] mb-1">
+                Email (optional) <span class="text-[#754426]">*</span>
+              </label>
+              <input
+                type="email"
+                id="auth-email-addr"
+                placeholder="you@example.com"
+                class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-[8px] border border-[#e7ddd1] bg-white focus:outline-none focus:ring-1 focus:ring-[#754426]"
+              />
+              <p id="auth-email-addr-error" class="text-xs text-[#b3261e] mt-1 hidden"></p>
+              <p class="text-[10px] text-[#74685e] mt-1">Optional. Used for order confirmations and status updates. You can add or change it later in your Profile.</p>
+            </div>
           `
               : ''
           }
@@ -158,6 +172,11 @@ export function renderAuth() {
           >
             ${isRegisterMode ? 'Create Account' : 'Log In'}
           </button>
+          ${
+            isRegisterMode
+              ? `<p class="text-center text-xs text-[#74685e]">By creating an account you agree to our <a href="#privacy" class="font-semibold text-[#754426] hover:underline" data-page="privacy">Privacy Notice</a>.</p>`
+              : ''
+          }
         </form>
 
         <!-- Toggle mode -->
@@ -208,8 +227,9 @@ export function bindAuthEvents() {
   }
 
   const nameInput = document.getElementById('auth-name');
-  const emailInput = document.getElementById('auth-email');
-  const pwdInput = document.getElementById('auth-password');
+    const emailInput = document.getElementById('auth-email');
+    const emailAddrInput = document.getElementById('auth-email-addr');
+    const pwdInput = document.getElementById('auth-password');
 
   const setFieldError = (input, errorId, message) => {
     if (!input) return;
@@ -234,6 +254,20 @@ export function bindAuthEvents() {
   };
 
   const validateName = () => (nameInput && !nameInput.value.trim() ? 'Please enter your name.' : '');
+
+  const validateEmailAddr = () => {
+    if (!emailAddrInput) return '';
+    const value = emailAddrInput.value.trim();
+    if (!value) return ''; // Optional
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(value)) {
+      return 'Please enter a valid email address.';
+    }
+    if (value.length > 254) {
+      return 'Email address is too long.';
+    }
+    return '';
+  };
 
   const validateEmail = () => {
     if (!emailInput) return '';
@@ -272,6 +306,10 @@ export function bindAuthEvents() {
   if (nameInput) {
     nameInput.addEventListener('blur', () => validateField(nameInput, 'auth-name-error', validateName));
     nameInput.addEventListener('input', () => clearFieldError(nameInput, 'auth-name-error'));
+  }
+  if (emailAddrInput) {
+    emailAddrInput.addEventListener('blur', () => validateField(emailAddrInput, 'auth-email-addr-error', validateEmailAddr));
+    emailAddrInput.addEventListener('input', () => clearFieldError(emailAddrInput, 'auth-email-addr-error'));
   }
   if (emailInput) {
     emailInput.addEventListener('blur', () => validateField(emailInput, 'auth-email-error', validateEmail));
@@ -343,6 +381,7 @@ export function bindAuthEvents() {
     }
 
     const email = emailInput ? emailInput.value.trim() : '';
+    const emailAddr = emailAddrInput ? emailAddrInput.value.trim() : '';
     const password = pwdInput ? pwdInput.value : '';
     const name = nameInput ? nameInput.value.trim() : '';
 
@@ -357,6 +396,20 @@ export function bindAuthEvents() {
           submitBtn.textContent = originalBtnText;
         }
         nameInput?.focus();
+        state.notify();
+        return;
+      }
+      const emailAddrError = validateEmailAddr();
+      if (emailAddrError) {
+        showAuthError(emailAddrError);
+        setFieldError(emailAddrInput, 'auth-email-addr-error', emailAddrError);
+        authSubmitting = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.removeAttribute('aria-busy');
+          submitBtn.textContent = originalBtnText;
+        }
+        emailAddrInput?.focus();
         state.notify();
         return;
       }
@@ -381,7 +434,7 @@ export function bindAuthEvents() {
       }
 
       try {
-        const user = await apiAuth.signup({ name, phone: email, password, confirm_password: password });
+        const user = await apiAuth.signup({ name, phone: email, password, confirm_password: password, email: emailAddr });
         // New customers who were not interrupted on the way to an order get a one-time welcome window.
         let firstTime = state.authRedirectTarget === 'landing';
         try {

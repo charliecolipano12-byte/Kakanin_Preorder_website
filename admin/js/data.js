@@ -1,4 +1,4 @@
-import { auth as apiAuth, admin as apiAdmin, ApiError } from '../../src/lib/api.js';
+import { auth as apiAuth, admin as apiAdmin, api, ApiError, catalog, orders, setUnauthorizedHandler } from '../../src/lib/api.js';
 
 const STATUS = ['pending', 'confirmed', 'ready', 'completed', 'cancelled'];
 const AWAITING = new Set(['pending', 'confirmed', 'ready']);
@@ -7,11 +7,13 @@ const MAX_PER_PAGE = 100;
 let _orders = [];
 let _customers = [];
 let _products = [];
+let _trayPackages = [];
 let _overview = null;
 let _customerOrders = new Map();
 let _ownerNotes = new Map();
 let _loadError = null;
 let _loaded = false;
+let _settings = {};
 
 function escPhone(p) { return String(p ?? ''); }
 
@@ -35,16 +37,21 @@ function mapVarietyNames(varieties) {
 function mapOrder(o) {
   const items = Array.isArray(o.items) ? o.items : [];
   const mappedItems = items.map((it) => {
-    const quantity = Number(it.quantity) || 1;
-    const unit = Number(it.unit_price) || 0;
-    const trayPieces = Number(it.package_pieces) || 0;
+    const quantity = Number(it.quantity ?? it.qty) || 1;
+    const unit = Number(it.unit_price ?? it.unitPrice) || 0;
+    const trayPieces = Number(it.package_pieces ?? it.trayPieces ?? it.packagePieces) || 0;
+    const varietyNames = Array.isArray(it.varieties)
+      ? mapVarietyNames(it.varieties)
+      : Array.isArray(it.varietyNames)
+      ? it.varietyNames
+      : [];
     return {
-      trayPackageName: String(it.package_name ?? ''),
+      trayPackageName: String(it.package_name ?? it.trayPackageName ?? it.packageName ?? ''),
       trayPieces,
       quantity,
       unitPrice: unit,
-      totalPrice: unit * quantity,
-      varietyNames: mapVarietyNames(it.varieties),
+      totalPrice: Number(it.total_price ?? it.totalPrice) || unit * quantity,
+      varietyNames,
     };
   });
   const total = Number(o.total) || 0;
@@ -52,20 +59,29 @@ function mapOrder(o) {
   return {
     id: String(o.id ?? ''),
     status: String(o.status ?? 'pending').toLowerCase(),
-    preferredPickupDate: o.pickup_date || '',
-    preferredPickupTime: o.pickup_time || '',
-    paymentMethod: String(o.payment_method ?? ''),
-    allergiesOrNotes: String(o.notes ?? ''),
-    notes: String(o.notes ?? ''),
+    preferredPickupDate: o.pickup_date || o.preferredPickupDate || '',
+    preferredPickupTime: o.pickup_time || o.preferredPickupTime || '',
+    paymentMethod: String(o.payment_method ?? o.paymentMethod ?? ''),
+    allergiesOrNotes: String(o.notes ?? o.allergiesOrNotes ?? ''),
+    notes: String(o.notes ?? o.allergiesOrNotes ?? ''),
     subtotal: Number(o.subtotal) || 0,
     discount: Number(o.discount) || 0,
     total,
     totalPrice: total,
-    createdAt: o.created_at || '',
+    createdAt: o.created_at || o.createdAt || '',
     items: mappedItems,
-    customerId: cust.id != null ? String(cust.id) : '',
-    customerName: String(cust.name ?? ''),
-    customerPhone: escPhone(cust.phone),
+    customerId: cust.id != null ? String(cust.id) : (o.customerId != null ? String(o.customerId) : ''),
+    customerName: String(cust.name ?? o.customerName ?? ''),
+    customerPhone: escPhone(cust.phone ?? o.customerPhone),
+    customerEmail: String(cust.email ?? o.customerEmail ?? ''),
+    customerEmailVerifiedAt: cust.email_verified_at || cust.emailVerifiedAt || o.customerEmailVerifiedAt || null,
+    customerEmailNotifications: cust.email_notifications === 1 || cust.emailNotifications === true,
+    fulfillment: String(o.fulfillment ?? 'pickup').toLowerCase(),
+    deliveryBarangay: String(o.delivery_barangay ?? o.deliveryBarangay ?? ''),
+    deliveryAddress: String(o.delivery_address ?? o.deliveryAddress ?? ''),
+    deliveryLandmark: String(o.delivery_landmark ?? o.deliveryLandmark ?? ''),
+    deliveryFee: Number(o.delivery_fee ?? o.deliveryFee) || 0,
+    history: Array.isArray(o.history) ? o.history : [],
   };
 }
 
@@ -111,6 +127,20 @@ function toApiProduct(product, changedOnly) {
   if (has('isSeasonal')) set('is_seasonal', Boolean(product.isSeasonal));
   if (has('displayOrder')) set('sort_order', Number(product.displayOrder) || 0);
   return body;
+}
+
+function mapTrayPackage(p) {
+  return {
+    id: Number(p.id),
+    name: String(p.name ?? ''),
+    pieces: Number(p.pieces) || 0,
+    price: Number(p.price) || 0,
+  };
+}
+
+async function fetchTrayPackages() {
+  const pkgs = await catalog.getPackages();
+  return Array.isArray(pkgs) ? pkgs.map(mapTrayPackage) : [];
 }
 
 async function fetchAllOrders() {
@@ -312,22 +342,26 @@ function buildRows() {
 }
 
 const Data = {
-  get lastError() { return _loadError; },
+  mapOrder(order) { return mapOrder(order); },
   isLoaded() { return _loaded; },
 
   async load() {
     _loadError = null;
     try {
-      const [ov, ords, custs, prods] = await Promise.all([
+      const [ov, ords, custs, prods, settings, pkgs] = await Promise.all([
         apiAdmin.overview(),
         fetchAllOrders(),
         fetchAllCustomers(),
         apiAdmin.products().catch((e) => { if (handleAuthError(e)) throw e; return []; }),
+        apiAdmin.getSettings(),
+        fetchTrayPackages().catch((e) => { if (handleAuthError(e)) throw e; return []; }),
       ]);
       _overview = ov || null;
       _orders = ords;
       _customers = custs;
       _products = Array.isArray(prods) ? prods.map(mapProduct) : [];
+      _trayPackages = Array.isArray(pkgs) ? pkgs : [];
+      _settings = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {};
       _customerOrders = new Map();
       _loaded = true;
       return true;
@@ -503,10 +537,31 @@ const Data = {
       return { ok: false, error: err };
     }
   },
-  getSettings() { return {}; },
-  updateSettings() {},
-  getTrayPackages() { return []; },
-  saveTrayPackage() {},
+  getSettings() { return _settings; },
+  async updateSettings(patch) {
+    try {
+      const updated = await apiAdmin.updateSettings(patch);
+      _settings = { ..._settings, ...updated };
+      return updated;
+    } catch (err) {
+      if (handleAuthError(err)) return { ok: false, error: err, redirected: true };
+      throw err;
+    }
+  },
+  getTrayPackages() { ensureLoaded(); return _trayPackages; },
+  async saveTrayPackage(t) {
+    try {
+      const updated = await api.patch(`/admin/packages/${t.id}`, { price: Number(t.price) || 0 });
+      const tray = updated && typeof updated === 'object' ? updated : t;
+      const idx = _trayPackages.findIndex((x) => Number(x.id) === Number(t.id));
+      if (idx >= 0) _trayPackages[idx] = { ...t, price: Number(tray.price) || Number(t.price) || 0 };
+      else _trayPackages.push({ ...t });
+      return { ok: true, tray: _trayPackages.find((x) => Number(x.id) === Number(t.id)) || t };
+    } catch (err) {
+      if (handleAuthError(err)) return { ok: false, error: err, redirected: true };
+      return { ok: false, error: err };
+    }
+  },
 };
 
 export default Data;

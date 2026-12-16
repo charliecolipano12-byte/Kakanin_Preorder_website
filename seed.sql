@@ -37,4 +37,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
   ('payment_methods', 'GCash, Cash, Maribank'),
   ('gcash_number',    ''),
   ('maribank_details',''),
-  ('pickup_note',     'Pickup daily. Flexible times, payment on pickup.');
+  ('pickup_note',     'Pickup or delivery (Calinan District). Flexible times, payment on pickup / on delivery (Cash, GCash, Maribank).'),
+  ('delivery_enabled', '1'),
+  ('delivery_fee', '0'),
+  ('delivery_barangays', '["Calinan Poblacion","Biao Joaquin","Cawayan","Dacudao","Dalagdag","Dominga","Inayangan","Lacson","Lamanan","Lampianao","Megkawayan","Pangyan","Riverside","Saloy","Sirib","Subasta","Talomo River","Tamayong","Wangan"]'),
+  ('delivery_note', 'Delivery is available within Calinan District, Davao City only.');

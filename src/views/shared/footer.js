@@ -77,7 +77,7 @@ export function renderFooter() {
             </h4>
             ${address ? `<div class="flex items-start gap-2 text-xs text-[#f4ede3]/85"><span class="text-[#d8994a] shrink-0 mt-0.5">${getIconSvg('mapPin', 'w-4 h-4')}</span><p>${esc(address)}</p></div>` : ''}
             ${pickupNote ? `<div class="flex items-start gap-2 text-xs text-[#f4ede3]/85"><span class="text-[#d8994a] shrink-0 mt-0.5">${getIconSvg('clock', 'w-4 h-4')}</span><p>${esc(pickupNote)}</p></div>` : ''}
-            ${paymentMethods ? `<div class="flex items-start gap-2 text-xs text-[#f4ede3]/85"><span class="text-[#d8994a] shrink-0 mt-0.5">${getIconSvg('wallet', 'w-4 h-4')}</span><p>Payment on pickup only (${esc(paymentMethods)})</p></div>` : ''}
+            ${paymentMethods ? `<div class="flex items-start gap-2 text-xs text-[#f4ede3]/85"><span class="text-[#d8994a] shrink-0 mt-0.5">${getIconSvg('wallet', 'w-4 h-4')}</span><p>Payment on pickup / on delivery (${esc(paymentMethods)})</p></div>` : ''}
           </div>
           ` : ''}
 
@@ -94,6 +94,7 @@ export function renderFooter() {
               <li><a href="#cart" class="nav-link hover:text-[#d8994a] transition-colors" data-page="cart">Shopping Cart</a></li>
               <li><a href="#track" class="nav-link hover:text-[#d8994a] transition-colors flex items-center gap-1.5" data-page="track"><span class="w-1.5 h-1.5 rounded-full bg-[#d8994a]"></span><span>Track Pre-Order Status</span></a></li>
               <li><a href="#orders" class="nav-link hover:text-[#d8994a] transition-colors" data-page="orders">My Orders (Account)</a></li>
+              <li><a href="#privacy" class="nav-link hover:text-[#d8994a] transition-colors" data-page="privacy">Privacy Notice</a></li>
             </ul>
           </div>
 

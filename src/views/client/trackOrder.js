@@ -33,7 +33,7 @@ export function renderTrackOrder() {
     return `<div class="max-w-xl mx-auto px-4 py-16 text-center space-y-4"><h1 class="font-serif text-2xl font-bold text-[#754426]">Log in to track orders</h1><p class="text-sm text-[#74685e]">You must be logged in to track your order.</p><button type="button" id="track-login-btn" class="min-h-[44px] px-6 text-xs font-semibold text-white bg-[#754426] rounded-full cursor-pointer">Log in</button></div>`;
   }
 
-  const head = `<div><h1 class="font-serif text-3xl font-bold text-[#754426]">Track my order</h1><p class="text-sm text-[#74685e] mt-1">Follow your bilao from the kitchen to pickup.</p></div>`;
+  let head = `<div><h1 class="font-serif text-3xl font-bold text-[#754426]">Track my order</h1><p class="text-sm text-[#74685e] mt-1">Follow your bilao from the kitchen to pickup.</p></div>`;
   const wrap = (inner) => `<div class="min-h-[70vh] py-10 sm:py-14 bg-[#fffdf9]"><div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">${head}${inner}</div>`;
 
   if (user.role !== 'customer') {
@@ -76,6 +76,9 @@ export function renderTrackOrder() {
     return wrap(`<div id="track-empty" class="rounded-[18px] border border-dashed border-[#d8c3a5] bg-[#fffdf9] p-12 text-center space-y-3"><h2 class="font-serif text-xl font-bold text-[#754426]">No orders to track yet</h2><p class="text-xs text-[#74685e]">Place an order and it will appear here.</p><button type="button" id="track-menu-btn" class="min-h-[44px] px-5 text-xs font-semibold text-white bg-[#754426] rounded-full cursor-pointer">Explore Menu</button></div>`);
   }
 
+  if (order && (order.fulfillment || 'pickup') === 'delivery') {
+    head = `<div><h1 class="font-serif text-3xl font-bold text-[#754426]">Track my order</h1><p class="text-sm text-[#74685e] mt-1">Follow your order from the kitchen to your door.</p></div>`;
+  }
   return wrap(`${orderPickerHtml(orders, order.id)}${orderCardHtml(order, { mode: 'detail' })}`);
 }
 

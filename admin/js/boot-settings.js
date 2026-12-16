@@ -1,5 +1,6 @@
 import { renderShell, ownerGuard, bindShell, initIcons, getBadgeCounts, loadBadgeCounts, updateBadges } from './shell.js';
 import { initSettings } from './settings.js';
+import Data from './data.js';
 
 async function boot() {
   const user = await ownerGuard();
@@ -18,6 +19,7 @@ async function boot() {
   updateBadges(await loadBadgeCounts());
 
   const content = document.getElementById('settingsContainer');
+  await Data.load();
   initSettings(content);
 }
 

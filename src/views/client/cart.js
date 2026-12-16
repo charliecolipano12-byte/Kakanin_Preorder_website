@@ -9,6 +9,7 @@ import { Catalog } from '../../lib/catalog.js';
 import { estimateTotals } from '../../lib/catalog.js';
 import { getIconSvg } from '../../lib/icons.js';
 import { esc } from '../../lib/escape.js';
+import { getDeliveryEnabled } from '../../lib/businessInfo.js';
 
 export function renderCart() {
   const cart = StorageService.getCart();
@@ -212,8 +213,8 @@ export function renderCart() {
               <span class="font-semibold text-[#332b25]">${totalPieces} pieces</span>
             </div>
             <div class="flex justify-between">
-              <span>Pickup fee:</span>
-              <span class="font-semibold text-[#332b25]">Free (Customer pickup)</span>
+              <span>Delivery fee:</span>
+              <span class="font-semibold text-[#332b25]">shown at checkout (Pickup is free)</span>
             </div>
           </div>
 
@@ -244,10 +245,10 @@ export function renderCart() {
           <div class="p-3.5 bg-[#fffdf9] rounded-[8px] border border-[#e7ddd1] text-xs text-[#74685e] leading-relaxed space-y-1">
             <div class="flex items-center gap-1.5 font-semibold text-[#332b25]">
               <span class="text-[#d8994a]">${getIconSvg('mapPin', 'w-3.5 h-3.5')}</span>
-              <span>Pickup Only</span>
+              <span>${getDeliveryEnabled() ? 'Pickup daily or delivery within Calinan District' : 'Pickup daily'}</span>
             </div>
-            <p>P-2 Cawayan, Calinan, Davao City.</p>
-            <p class="text-xs text-[#9a5f1a] font-medium">Payment on pickup only: Cash, GCash, or Maribank.</p>
+            <p class="text-xs text-[#9a5f1a] font-medium">Flexible times, pay on pickup or delivery.</p>
+            ${getDeliveryEnabled() ? '<p class="text-xs text-[#9a5f1a] font-medium">Delivery fee shown at checkout</p>' : ''}
           </div>
 
           <button

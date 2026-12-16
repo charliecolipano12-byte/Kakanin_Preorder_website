@@ -13,18 +13,28 @@ import {
   getMaribankDetails,
   getPickupNote,
   getPaymentMethods,
+  getDeliveryEnabled,
+  getDeliveryFee,
+  getDeliveryBarangays,
+  getDeliveryNote,
 } from '../../lib/businessInfo.js';
 
 const PAYMENT_METHOD_OPTIONS = [
-  { value: 'cash', label: 'Cash', desc: 'Pay in cash when you pick up your order.' },
+  { value: 'cash', label: 'Cash', desc: 'Pay in cash when you pick up your order or receive delivery.' },
   { value: 'gcash', label: 'GCash', desc: 'Send your payment to the GCash account shown on the confirmation.' },
   { value: 'maribank', label: 'Maribank', desc: 'Send your payment to the Maribank account shown on the confirmation.' },
+];
+
+const FULFILLMENT_OPTIONS = [
+  { value: 'pickup', label: 'Pickup', desc: 'Collect your order at P 2 Cawayan, Calinan, Davao City.', icon: 'mapPin' },
+  { value: 'delivery', label: 'Delivery', desc: 'Deliver to your address within Calinan District.', icon: 'truck' },
 ];
 
 const LAST_ORDER_KEY = 'amk-last-placed-order';
 
 let checkoutError = '';
 let submitting = false;
+let currentFulfillment = 'pickup';
 
 function escapeHtml(str) {
   if (str == null) return '';
@@ -56,6 +66,136 @@ function getEnabledPaymentMethods() {
     (o) => tokens.has(o.value) || tokens.has(o.label.toLowerCase())
   );
   return enabled.length ? enabled : PAYMENT_METHOD_OPTIONS.slice();
+}
+
+// Update the order-summary totals in place when the fulfillment choice changes.
+// The checkout view is not re-rendered on state notifications (only cart and
+// the orders views are), and re-rendering the whole form would wipe values the
+// customer already typed (barangay, address, date). Instead, patch the summary
+// DOM directly: add/remove the delivery-fee row and refresh the estimated total.
+function updateSummaryTotals(deliveryEnabled, deliveryFee) {
+  const totalsEl = document.querySelector('.checkout-summary-totals');
+  if (!totalsEl) return;
+
+  const showFee = currentFulfillment === 'delivery' && deliveryEnabled && deliveryFee > 0;
+
+  let feeRow = totalsEl.querySelector('.checkout-summary-row--delivery-fee');
+  if (showFee && !feeRow) {
+    feeRow = document.createElement('div');
+    feeRow.className = 'checkout-summary-row checkout-summary-row--delivery-fee';
+    feeRow.innerHTML = `
+      <span>Delivery fee</span>
+      <span class="tabular-nums">${peso(deliveryFee)}</span>
+    `;
+    const estimatedRow = totalsEl.querySelector('.checkout-summary-row--estimated');
+    if (estimatedRow) {
+      totalsEl.insertBefore(feeRow, estimatedRow);
+    } else {
+      totalsEl.appendChild(feeRow);
+    }
+  } else if (!showFee && feeRow) {
+    feeRow.remove();
+  }
+
+  // Recompute the estimated total from the current cart.
+  const lines = buildCartLines();
+  const availableLines = lines.filter((l) => l.pkgAvailable);
+  const totals = estimateTotals(
+    availableLines.map((l) => ({ package_id: l.package_id, quantity: l.quantity })),
+    Catalog.packages,
+    Catalog.discounts
+  );
+  const estimatedTotal =
+    currentFulfillment === 'delivery' && deliveryEnabled ? totals.total + deliveryFee : totals.total;
+
+  const estimatedValue = totalsEl.querySelector('.checkout-summary-row--estimated .tabular-nums');
+  if (estimatedValue) {
+    estimatedValue.textContent = peso(estimatedTotal);
+  }
+}
+
+function buildFulfillmentRadios(deliveryEnabled, deliveryFee, deliveryBarangays, deliveryNote, minPickup) {
+  const pickupChecked = currentFulfillment === 'pickup';
+  const deliveryChecked = currentFulfillment === 'delivery';
+  const deliveryDisabled = !deliveryEnabled;
+
+  const pickupNoteText = String(getPickupNote() || '').trim();
+  const pickupAddress = 'P 2 Cawayan, Calinan, Davao City';
+
+  const barangayOptions = deliveryBarangays
+    .map((b) => `<option value="${escapeAttr(b)}">${escapeHtml(b)}</option>`)
+    .join('');
+
+  return `
+    <fieldset class="checkout-fieldset">
+      <legend class="checkout-label">Fulfillment <span class="text-[#754426]">*</span></legend>
+      <div class="checkout-radio-list checkout-fulfillment-list">
+        <label class="checkout-radio-card checkout-fulfillment-card ${pickupChecked ? 'checked' : ''}">
+          <input type="radio" name="fulfillment" value="pickup"${pickupChecked ? ' checked' : ''} />
+          <span class="radio-dot" aria-hidden="true"></span>
+          <span class="checkout-radio-body">
+            <span class="checkout-radio-title flex items-center gap-2">
+              ${getIconSvg('mapPin', 'w-5 h-5')}
+              Pickup
+            </span>
+            <span class="checkout-radio-desc">Collect at ${escapeHtml(pickupAddress)}</span>
+          </span>
+        </label>
+        <label class="checkout-radio-card checkout-fulfillment-card ${deliveryChecked ? 'checked' : ''} ${deliveryDisabled ? 'disabled' : ''}">
+          <input type="radio" name="fulfillment" value="delivery"${deliveryChecked ? ' checked' : ''}${deliveryDisabled ? ' disabled' : ''} />
+          <span class="radio-dot" aria-hidden="true"></span>
+          <span class="checkout-radio-body">
+            <span class="checkout-radio-title flex items-center gap-2">
+              ${getIconSvg('truck', 'w-5 h-5')}
+              Delivery
+            </span>
+            <span class="checkout-radio-desc">Deliver within Calinan District ${deliveryFee > 0 ? `· ${peso(deliveryFee)} fee` : ''}</span>
+          </span>
+        </label>
+      </div>
+      ${deliveryDisabled ? `<p class="checkout-hint checkout-hint--muted">Delivery is currently not available.</p>` : ''}
+    </fieldset>
+
+    <div class="checkout-grid-2">
+      <div>
+        <label for="checkout-date" class="checkout-label">Preferred ${currentFulfillment === 'delivery' ? 'delivery' : 'pickup'} date <span class="text-[#754426]">*</span></label>
+        <input type="date" id="checkout-date" name="pickup_date" class="checkout-input" min="${minPickup}" value="${minPickup}" />
+        <p class="checkout-hint">Choose a date at least 1 day from today. Every tray is cooked fresh.</p>
+      </div>
+      <div>
+        <label for="checkout-time" class="checkout-label">Preferred ${currentFulfillment === 'delivery' ? 'delivery' : 'pickup'} time (optional)</label>
+        <input type="time" id="checkout-time" name="pickup_time" class="checkout-input" />
+        <p class="checkout-hint">Leave blank if you are flexible; we will confirm the time with you.</p>
+      </div>
+    </div>
+
+    <div id="pickup-fields" class="checkout-fields-section ${!pickupChecked ? 'hidden' : ''}" aria-hidden="${pickupChecked ? 'false' : 'true'}">
+      ${pickupNoteText ? `<p class="checkout-note">${getIconSvg('info', 'w-4 h-4 shrink-0')}<span>${escapeHtml(pickupNoteText)}</span></p>` : ''}
+    </div>
+
+    <div id="delivery-fields" class="checkout-fields-section ${!deliveryChecked ? 'hidden' : ''}" aria-hidden="${deliveryChecked ? 'false' : 'true'}">
+      <div class="checkout-field">
+        <label for="delivery-barangay" class="checkout-label">Barangay <span class="text-[#754426]">*</span></label>
+        <select id="delivery-barangay" name="delivery_barangay" class="checkout-input" ${deliveryDisabled ? 'disabled' : ''} required>
+          <option value="">Select barangay</option>
+          ${barangayOptions}
+        </select>
+        <p class="checkout-hint">Delivery is only available to the barangays listed above.</p>
+      </div>
+      <div class="checkout-field">
+        <label for="delivery-address" class="checkout-label">Address (purok / street / house #) <span class="text-[#754426]">*</span></label>
+        <input type="text" id="delivery-address" name="delivery_address" class="checkout-input" placeholder="e.g., Purok 3, Cawayan Road, near the chapel" maxlength="255" minlength="5" ${deliveryDisabled ? 'disabled' : ''} required />
+        <p class="checkout-hint">Include purok, street, house number, or nearby landmark.</p>
+      </div>
+      <div class="checkout-field">
+        <label for="delivery-landmark" class="checkout-label">Landmark (optional)</label>
+        <input type="text" id="delivery-landmark" name="delivery_landmark" class="checkout-input" placeholder="e.g., Blue gate, beside sari-sari store" maxlength="255" ${deliveryDisabled ? 'disabled' : ''} />
+      </div>
+      ${deliveryNote ? `<p class="checkout-note checkout-delivery-note">${getIconSvg('info', 'w-4 h-4 shrink-0')}<span>${escapeHtml(deliveryNote)}</span></p>` : ''}
+      ${deliveryFee > 0 ? `<p class="checkout-delivery-fee">Delivery fee: <strong>${peso(deliveryFee)}</strong> (added to your total)</p>` : ''}
+      <p class="checkout-hint">Your address is used only for this delivery. See <a href="#privacy" class="font-semibold text-[#754426] hover:underline" data-page="privacy">Privacy Notice</a>.</p>
+    </div>
+  `;
 }
 
 // Build display + payload lines from the cart, resolving against the catalog.
@@ -183,7 +323,11 @@ export function renderCheckout() {
 
   const paymentMethods = getEnabledPaymentMethods();
   const defaultPayment = paymentMethods.some((m) => m.value === 'cash') ? 'cash' : paymentMethods[0].value;
-  const pickupNote = String(getPickupNote() || '').trim();
+
+  const deliveryEnabled = getDeliveryEnabled();
+  const deliveryFee = getDeliveryFee();
+  const deliveryBarangays = getDeliveryBarangays();
+  const deliveryNote = getDeliveryNote();
   const minPickup = state.constructor.minPickupDate();
 
   const lineRows = lines
@@ -240,12 +384,17 @@ export function renderCheckout() {
     })
     .join('');
 
+  const fulfillmentHtml = buildFulfillmentRadios(deliveryEnabled, deliveryFee, deliveryBarangays, deliveryNote, minPickup);
+
+  // Calculate estimated total with delivery fee if delivery is selected
+  const estimatedTotal = currentFulfillment === 'delivery' && deliveryEnabled ? totals.total + deliveryFee : totals.total;
+
   return `
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       <div>
         <h1 class="font-serif text-3xl font-bold text-[#754426]">Checkout</h1>
         <p class="text-xs sm:text-sm text-[#74685e] mt-1">
-          Confirm your pickup details and place your kakanin order.
+          Confirm your fulfillment details and place your kakanin order.
         </p>
       </div>
 
@@ -253,22 +402,10 @@ export function renderCheckout() {
         <div class="checkout-main">
           <section class="checkout-card">
             <h2 class="checkout-card-title">
-              <span class="text-[#d8994a]">${getIconSvg('calendar', 'w-5 h-5')}</span>
-              <span>1. Pickup schedule</span>
+              <span class="text-[#d8994a]">${getIconSvg('truck', 'w-5 h-5')}</span>
+              <span>1. Pickup or Delivery</span>
             </h2>
-            <div class="checkout-grid-2">
-              <div>
-                <label for="checkout-date" class="checkout-label">Preferred pickup date <span class="text-[#754426]">*</span></label>
-                <input type="date" id="checkout-date" name="pickup_date" class="checkout-input" min="${minPickup}" value="${minPickup}" />
-                <p class="checkout-hint">Choose a date at least 1 day from today. Every tray is cooked fresh.</p>
-              </div>
-              <div>
-                <label for="checkout-time" class="checkout-label">Preferred pickup time (optional)</label>
-                <input type="time" id="checkout-time" name="pickup_time" class="checkout-input" />
-                <p class="checkout-hint">Leave blank if you are flexible; we will confirm the time with you.</p>
-              </div>
-            </div>
-            ${pickupNote ? `<p class="checkout-note">${getIconSvg('info', 'w-4 h-4 shrink-0')}<span>${escapeHtml(pickupNote)}</span></p>` : ''}
+            ${fulfillmentHtml}
           </section>
 
           <section class="checkout-card">
@@ -276,6 +413,7 @@ export function renderCheckout() {
               <span class="text-[#d8994a]">${getIconSvg('wallet', 'w-5 h-5')}</span>
               <span>2. Payment method</span>
             </h2>
+            <p class="checkout-hint">Pay on pickup / on delivery.</p>
             <div class="checkout-radio-list">${radioCards}</div>
           </section>
 
@@ -301,9 +439,15 @@ export function renderCheckout() {
                   <span class="tabular-nums">-${peso(totals.discount)}</span>
                 </div>`
               : ''}
+            ${currentFulfillment === 'delivery' && deliveryEnabled && deliveryFee > 0
+              ? `<div class="checkout-summary-row checkout-summary-row--delivery-fee">
+                  <span>Delivery fee</span>
+                  <span class="tabular-nums">${peso(deliveryFee)}</span>
+                </div>`
+              : ''}
             <div class="checkout-summary-row checkout-summary-row--estimated">
               <span>Estimated total</span>
-              <span class="tabular-nums">${peso(totals.total)}</span>
+              <span class="tabular-nums">${peso(estimatedTotal)}</span>
             </div>
           </div>
 
@@ -347,6 +491,14 @@ export function bindCheckoutEvents() {
   const timeInput = document.getElementById('checkout-time');
   const notesInput = document.getElementById('checkout-notes');
   const notesCount = document.getElementById('checkout-notes-count');
+  const fulfillmentRadios = form.querySelectorAll('input[name="fulfillment"]');
+  const pickupFields = document.getElementById('pickup-fields');
+  const deliveryFields = document.getElementById('delivery-fields');
+  const deliveryBarangayInput = document.getElementById('delivery-barangay');
+  const deliveryAddressInput = document.getElementById('delivery-address');
+  const deliveryLandmarkInput = document.getElementById('delivery-landmark');
+const deliveryEnabled = getDeliveryEnabled();
+const deliveryFee = getDeliveryFee();
 
   if (notesInput && notesCount) {
     const updateCount = () => {
@@ -355,6 +507,42 @@ export function bindCheckoutEvents() {
     notesInput.addEventListener('input', updateCount);
     updateCount();
   }
+
+  function updateFulfillmentUI() {
+    const selectedFulfillment = form.querySelector('input[name="fulfillment"]:checked')?.value || 'pickup';
+    currentFulfillment = selectedFulfillment;
+    const isDelivery = selectedFulfillment === 'delivery';
+
+    if (pickupFields) {
+      pickupFields.hidden = isDelivery;
+      pickupFields.classList.toggle('hidden', isDelivery);
+      pickupFields.setAttribute('aria-hidden', isDelivery ? 'true' : 'false');
+    }
+    if (deliveryFields) {
+      deliveryFields.hidden = !isDelivery;
+      deliveryFields.classList.toggle('hidden', !isDelivery);
+      deliveryFields.setAttribute('aria-hidden', isDelivery ? 'false' : 'true');
+    }
+
+    // Update date/time labels
+    const dateLabel = form.querySelector('label[for="checkout-date"]');
+    const timeLabel = form.querySelector('label[for="checkout-time"]');
+    if (dateLabel) {
+      dateLabel.innerHTML = `Preferred ${isDelivery ? 'delivery' : 'pickup'} date <span class="text-[#754426]">*</span>`;
+    }
+    if (timeLabel) {
+      timeLabel.textContent = `Preferred ${isDelivery ? 'delivery' : 'pickup'} time (optional)`;
+    }
+
+    // Re-render summary with updated fee (in place: main.js never re-renders
+    // the checkout view, and a full re-render would wipe typed values).
+    state.notify();
+    updateSummaryTotals(deliveryEnabled, deliveryFee);
+  }
+
+  fulfillmentRadios.forEach((radio) => {
+    radio.addEventListener('change', updateFulfillmentUI);
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -366,18 +554,47 @@ export function bindCheckoutEvents() {
     const notesVal = notesInput ? notesInput.value.trim() : '';
     const paymentRadio = document.querySelector('input[name="payment-method"]:checked');
     const paymentMethod = paymentRadio ? paymentRadio.value : 'cash';
+    const fulfillment = form.querySelector('input[name="fulfillment"]:checked')?.value || 'pickup';
 
     const minPickup = state.constructor.minPickupDate();
 
     if (!dateVal) {
-      showCheckoutError('Please choose a pickup date.');
+      showCheckoutError('Please choose a date.');
       dateInput?.focus();
       return;
     }
     if (dateVal < minPickup) {
-      showCheckoutError('Please choose a pickup date at least 1 day from today.');
+      showCheckoutError('Please choose a date at least 1 day from today.');
       dateInput?.focus();
       return;
+    }
+
+    // Validate delivery fields if delivery is selected
+    if (fulfillment === 'delivery') {
+      const barangayVal = deliveryBarangayInput?.value?.trim() || '';
+      const addressVal = deliveryAddressInput?.value?.trim() || '';
+      const landmarkVal = deliveryLandmarkInput?.value?.trim() || '';
+
+      if (!barangayVal) {
+        showCheckoutError('Please select a barangay for delivery.');
+        deliveryBarangayInput?.focus();
+        return;
+      }
+      if (!addressVal) {
+        showCheckoutError('Please provide a delivery address (purok/street/house number).');
+        deliveryAddressInput?.focus();
+        return;
+      }
+      if (addressVal.length < 5 || addressVal.length > 255) {
+        showCheckoutError('Delivery address must be between 5 and 255 characters.');
+        deliveryAddressInput?.focus();
+        return;
+      }
+      if (landmarkVal.length > 255) {
+        showCheckoutError('Landmark must be 255 characters or less.');
+        deliveryLandmarkInput?.focus();
+        return;
+      }
     }
 
     const lines = buildCartLines();
@@ -390,10 +607,17 @@ export function bindCheckoutEvents() {
     const payload = {
       pickup_date: dateVal,
       payment_method: paymentMethod,
+      fulfillment: fulfillment,
       items: payloadItems,
     };
     if (timeVal) payload.pickup_time = timeVal;
     if (notesVal) payload.notes = notesVal;
+    if (fulfillment === 'delivery') {
+      payload.delivery_barangay = deliveryBarangayInput?.value?.trim() || '';
+      payload.delivery_address = deliveryAddressInput?.value?.trim() || '';
+      const landmarkVal = deliveryLandmarkInput?.value?.trim() || '';
+      if (landmarkVal) payload.delivery_landmark = landmarkVal;
+    }
 
     // Snapshot the cart so a session-ended (401) response does not lose it.
     const cartSnapshot = StorageService.getCart();

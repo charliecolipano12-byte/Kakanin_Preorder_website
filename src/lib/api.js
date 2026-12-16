@@ -67,6 +67,15 @@ export const auth = {
       throw err;
     }
   },
+  async updateProfile(data) {
+    return api.patch('/auth/profile', data);
+  },
+  async verifyEmail(token) {
+    return api.post('/auth/verify-email', { token });
+  },
+  async resendVerification() {
+    return api.post('/auth/resend-verification');
+  },
 };
 
 export const catalog = {
@@ -145,6 +154,15 @@ export const admin = {
   deleteProduct(id) {
     return api.delete(`/admin/products/${encodeURIComponent(id)}`);
   },
+  auditLog(params) {
+    return api.get(`/admin/audit-log${toQuery(params)}`);
+  },
+  updateSettings(body) {
+    return api.patch('/admin/settings', body);
+  },
+  getSettings() {
+    return api.get('/admin/settings');
+  },
 };
 
 let onUnauthorizedCallback = null;
@@ -153,9 +171,9 @@ export function setUnauthorizedHandler(callback) {
   onUnauthorizedCallback = callback;
 }
 
-function handleUnauthorized() {
+function handleUnauthorized(path) {
   if (onUnauthorizedCallback) {
-    onUnauthorizedCallback();
+    onUnauthorizedCallback(path);
   }
 }
 
@@ -164,8 +182,12 @@ async function requestWith401Handler(method, path, body) {
   try {
     return await originalRequest(method, path, body);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
-      handleUnauthorized();
+    // /auth/login and /auth/signup are public credential endpoints: a 401
+    // there means bad credentials (handled by the auth view), not an ended
+    // session. /auth/me is passed through so the state handler can ignore
+    // the signed-out-visitor page-load check.
+    if (err instanceof ApiError && err.status === 401 && path !== '/auth/login' && path !== '/auth/signup') {
+      handleUnauthorized(path);
     }
     throw err;
   }

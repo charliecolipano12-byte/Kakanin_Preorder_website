@@ -616,6 +616,75 @@ html { scrollbar-gutter: stable; background: #fffdf9; }
   outline-offset: 2px;
 }
 
+/* Logout confirmation dialog layout (scoped) */
+.logout-dialog__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+  width: calc(100% - 32px);
+  padding: 24px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 20px 40px -10px rgba(50, 27, 11, 0.35);
+}
+.logout-dialog__title {
+  margin: 0;
+  width: 100%;
+  font: 700 22px "Playfair Display", Georgia, serif;
+  color: var(--ink);
+}
+.logout-dialog__message {
+  margin: 0;
+  width: 100%;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.logout-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.logout-dialog__actions button {
+  appearance: none;
+  white-space: nowrap;
+  padding: 10px 20px;
+  height: auto;
+  min-height: 0;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: .2s;
+}
+.logout-dialog__actions .btn-cancel {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.logout-dialog__actions .btn-cancel:hover { background: var(--cream); }
+.logout-dialog__actions .btn-confirm {
+  border: 0;
+  background: var(--orange);
+  color: #fff;
+}
+.logout-dialog__actions .btn-confirm:hover { background: var(--orange-dark); }
+.logout-dialog__actions button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+@media (max-width: 400px) {
+  .logout-dialog__actions {
+    flex-direction: column-reverse;
+  }
+  .logout-dialog__actions button {
+    width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-dialog { animation: none; }
   .logout-btn { transition: none; }

@@ -17,11 +17,11 @@ let isStorageTipsOpen = false;
 const FAQS = [
   {
     q: 'Is this delivery or pickup only?',
-    a: 'Pickup only at our home kitchen in P-2 Cawayan, Calinan, Davao City. We do not deliver. Flexible pickup hours are arranged directly with Ate My once your order is placed.'
+    a: 'We offer both pickup and delivery. Pickup is at our home kitchen in P-2 Cawayan, Calinan, Davao City. Delivery is available for Calinan District barangays (see checkout for the list). Flexible hours are arranged directly with Ate My once your order is placed.'
   },
   {
     q: 'What payment methods do you accept?',
-    a: 'Payment on pickup only: Cash, GCash, or Maribank transfer. If you pay by GCash or bank transfer, send your screenshot and Ate My confirms receipt directly on Facebook Messenger.'
+    a: 'Pay on pickup or on delivery: Cash, GCash, or Maribank transfer. If you pay by GCash or bank transfer, send your screenshot and Ate My confirms receipt directly on Facebook Messenger.'
   },
   {
     q: 'Can I order in bulk for birthdays, fiestas, or Christmas?',
@@ -29,7 +29,7 @@ const FAQS = [
   },
   {
     q: 'How much lead time do you need?',
-    a: 'Every tray is cooked fresh to order, so please place your request in advance and share your preferred pickup time window. Ate My will confirm availability before your pickup.'
+    a: 'Every tray is cooked fresh to order, so please place your request in advance and share your preferred pickup/delivery time window. Ate My will confirm availability before your scheduled time.'
   },
   {
     q: 'Can I mix different kakanin in one tray?',
@@ -97,7 +97,7 @@ export function renderLanding() {
           </div>
 <div class="mt-10 flex items-center justify-center gap-2 text-xs text-[#fffdf9]/80">
             ${getIconSvg('mapPin', 'w-4 h-4')}
-            <span>Pickup only &middot; P-2 Cawayan, Calinan, Davao City</span>
+            <span>Pickup in Calinan, Davao City &middot; Delivery to Calinan District barangays</span>
           </div>
         </div>
       </section>
@@ -109,8 +109,8 @@ export function renderLanding() {
             ${[
               ['Fresh batches', 'Cooked to order in small batches with pure coconut milk and traditional techniques.'],
               ['Bulk trays & bilao', 'Aluminum Tray (30 pcs), Medium Bilao (50 pcs), and Large Bilao (100 pcs) for parties and gatherings.'],
-              ['Flexible pickup', 'Daily pickup in P-2 Cawayan, Calinan, Davao City with hours arranged directly with each customer.'],
-              ['Payment on pickup', 'Pay with Cash, GCash, or Maribank when you collect your order.']
+              ['Flexible pickup & delivery', 'Daily pickup in P-2 Cawayan, Calinan, Davao City with hours arranged directly with each customer. Delivery available to Calinan District barangays.'],
+              ['Pay on pickup / on delivery', 'Pay with Cash, GCash, or Maribank when you collect your order or upon delivery.']
             ].map(([title, desc]) => `
               <div class="flex flex-col items-center gap-2">
                 <div class="w-8 h-8 rounded-full bg-[#f4ede3] text-[#754426] flex items-center justify-center">${getIconSvg('sparkles', 'w-4 h-4')}</div>
@@ -133,9 +133,9 @@ export function renderLanding() {
           <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
             ${[
               ['Pick your tray', 'Choose Aluminum Tray, Medium Bilao, or Large Bilao and 1 to 3 kakanin varieties.', getIconSvg('packageIcon', 'w-6 h-6')],
-              ['Place your request', 'Order online and share your preferred pickup time window in Calinan, Davao City.', getIconSvg('edit', 'w-6 h-6')],
+              ['Place your request', 'Order online and share your preferred pickup/delivery time window in Calinan, Davao City.', getIconSvg('edit', 'w-6 h-6')],
               ['Confirm with Ate My', 'Details and schedule are confirmed directly by the owner via Facebook Messenger.', getIconSvg('phone', 'w-6 h-6')],
-              ['Pick up & pay', 'Collect your fresh kakanin and pay on pickup: Cash, GCash, or Maribank.', getIconSvg('wallet', 'w-6 h-6')]
+              ['Pick up / delivery & pay', 'Collect your fresh kakanin or have it delivered, and pay on pickup or on delivery: Cash, GCash, or Maribank.', getIconSvg('wallet', 'w-6 h-6')]
             ].map(([title, desc, icon]) => `
               <div class="flex flex-col items-center gap-3">
                 <div class="w-12 h-12 rounded-full bg-[#f4ede3] text-[#754426] flex items-center justify-center">${icon}</div>
