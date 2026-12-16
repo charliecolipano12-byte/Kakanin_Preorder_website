@@ -1,22 +1,22 @@
 # Ate My's Kakanin
 
-Ate My's Kakanin is a pre-order website for a homemade Filipino rice cake (kakanin) business in Calinan, Davao City. Customers browse kakanin varieties, build bulk tray orders (1 to 3 varieties per tray), check out with a preferred pickup date and time, pay on pickup, and track their orders by reference ID. All orders require a customer account.
+Ate My's Kakanin is a pre-order website for a homemade Filipino rice cake (kakanin) business in Calinan, Davao City. Customers browse kakanin varieties, build bulk tray orders (1 to 3 varieties per tray), check out with a preferred pickup/delivery date and time, pay on pickup or on delivery, and track their orders by reference ID. All orders require a customer account.
 
 ## Features
 
 **Customer side**
 - **Menu** – browse all kakanin varieties with photos, descriptions, allergens, and availability.
 - **Tray builder** – pick a tray size (30 / 50 / 100 pcs) and 1–3 varieties; pieces auto-split across varieties.
-- **Cart & checkout** – enter name, phone, pickup date/time, and notes. Pickup requires at least 1 day of lead time.
+- **Cart & checkout** – choose pickup or delivery (Calinan District barangays only), enter name, phone, date/time, and notes. Pickup/delivery requires at least 1 day of lead time.
 - **Order tracking** – look up an order by its reference ID (e.g. AMK-20261113-001).
 - **Customer account** – sign up or log in with a Philippine mobile number; orders are saved to your account.
 
 **Owner admin** (under `/admin`, separate HTML pages)
-- **Overview** – dashboard stats, pending orders, upcoming pickups, revenue.
-- **Orders** – confirm, mark ready, complete, or cancel orders; view order detail.
+- **Overview** – dashboard stats, pending orders, upcoming pickups/deliveries, revenue.
+- **Orders** – confirm, mark ready, complete, or cancel orders; view order detail with fulfillment type.
 - **Kakanin Products** – add, edit, and delete varieties; toggle Available / Seasonal flags.
 - **Customers** – view customer list, order counts, lifetime spend, favorite varieties.
-- **Store Settings** – tray sizes & prices, GCash details, pickup location/hours; load or clear sample data for testing.
+- **Store Settings** – tray sizes & prices, GCash details, pickup location/hours, delivery settings (enabled, fee, barangay list, note); load or clear sample data for testing.
 - **Sample data** – one-click load of 12 sample orders and 5 customers; clear removes only sample records.
 
 ## Tech stack
@@ -24,27 +24,46 @@ Ate My's Kakanin is a pre-order website for a homemade Filipino rice cake (kakan
 - Plain JavaScript (ES modules), no framework on the frontend.
 - **Vite** dev server and production build (`vite.config.js`).
 - **Tailwind CSS v4** via `@tailwindcss/vite`.
-- **localStorage** for all data (products, orders, customers, settings, cart, session).
+- **localStorage** for client-side state; all persistent data (products, orders, customers, settings) comes from the PHP REST API.
 - Admin portal is plain HTML/CSS/JS in `/admin` (multi-page: `index.html`, `orders.html`, `products.html`, `customers.html`, `settings.html`).
+- **PHP REST API** backend (using XAMPP/Apache/MariaDB) handles data persistence, authentication, audit logging, and email notifications. The backend repository is at [https://github.com/charliecolipano12-byte/kakanin-api.git](https://github.com/charliecolipano12-byte/kakanin-api.git).
 
 ## Setup and run
 
+### Frontend (Vite)
 ```bash
 npm install        # install dependencies (Vite, Tailwind)
-npm run dev        # dev server at http://localhost:3000
+npm run dev        # dev server at http://localhost:5173
 npm run build      # production build to dist/
-npm run preview    # preview the production build
 ```
+
+### Backend (PHP API)
+1. Copy the `kakanin-api` folder to your PHP server root (e.g., `C:/xampp/htdocs/kakanin-api`).
+2. Create a MariaDB database named `kakanin`.
+3. Import `schema.sql` and `seed.sql` into the database.
+4. Copy `.env.example` to `.env` and configure your database credentials and SMTP settings.
+5. Create an owner account using `php bin/create-owner.php`.
+
+6. The backend API repository is at [https://github.com/charliecolipano12-byte/kakanin-api.git](https://github.com/charliecolipano12-byte/kakanin-api.git).
+
+## Customer Emails & Verification
+- New customers receive a verification email upon signup.
+- Order confirmation and status updates (Confirmed, Ready, Cancelled) are sent via email to verified customers.
+- Verification links expire after 24 hours.
+
+## Delivery & Fees
+- Delivery can be enabled/disabled in Admin Settings.
+- Delivery is limited to a whitelist of barangays in Calinan District.
+- A flat delivery fee is applied to the order total when Delivery is selected.
 
 ## Owner demo login
 
-The owner account is created with the backend script bin/create-owner.php; there are no default accounts.
+The owner account is created with the backend script `bin/create-owner.php`; there are no default accounts.
 
-## Important limits
-
-- **All data lives in the browser's `localStorage`** – data is per-browser and not shared between devices or users.
-- **The admin login guard is client-side only** and is not real security; once a backend exists, the server must enforce the owner role on every admin route.
-- This is a school project prototype until a backend is added.
+## Important notes
+- **Audit Logging** – Every order, status change, and setting update is recorded in an append-only audit log with a cryptographic hash chain.
+- **Rate Limiting** – Signup and email verification attempts are rate-limited to prevent abuse.
+- This is a school project for CC104 - Integrative Programming.
 
 ## Images still needed
 
